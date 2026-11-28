@@ -6,7 +6,7 @@ const MAX_BODY=32000;
 const byteLength=s=>require('buffer').Buffer.byteLength(String(s),'utf8');
 const MAX_OUTPUT=1600;
 const CoachActions=require('../coach-actions-v73.js');
-const Smart=require('../coach-smart-v735.js'),Quota=require('../coach-quota-v735.js'),Usage=require('../coach-usage-v737.js'),Recipe=require('../coach-recipe-v737.js'),FoodLookup=require('../coach-food-lookup-v738.js');
+const Smart=require('../coach-smart-v735.js'),Quota=require('../coach-quota-v735.js'),Usage=require('../coach-usage-v737.js'),Recipe=require('../coach-recipe-v737.js'),Router=require('../coach-router-v8.js');
 function estimateTokens(messages,tools,output=MAX_OUTPUT){return Quota.estimate(messages,tools,output);}
 function boundedContext(value){const ctx=value&&typeof value==='object'&&!Array.isArray(value)?value:{};if(byteLength(JSON.stringify(ctx))<=8500)return ctx;
  // Legacy clients: bound whole insight strings, never slice the serialized JSON.
@@ -74,9 +74,14 @@ module.exports=async function handler(req,res){
  if(!body||typeof body!=='object')return res.status(400).json({error:'Richiesta non valida'});
  const raw=JSON.stringify(body);
  if(raw.length>MAX_BODY)return res.status(413).json({error:'Contenuto troppo lungo: riduci la conversazione'});
- if(body.usageOnly===true){let appUsage=null;try{appUsage=await Usage.read(MODEL,{env:process.env,fetcher:fetch});}catch{console.warn('[CoachUsage] Aggregate unavailable');}return res.status(200).json({appUsage,reference:Usage.reference(MODEL,process.env),model:MODEL});}
- if(body.foodLookup!==undefined)return res.status(200).json(await FoodLookup.lookup(body.foodLookup,{env:process.env,fetcher:fetch}));
- if(!process.env.GROQ_API_KEY)return res.status(503).json({error:'Chiave Groq non configurata'});
+ const v8=body.collaborativeV8===true,v8Usage=body.v8Usage===true||v8;
+ const usageKey=v8Usage?'coach-v8':MODEL;
+ async function recordV8(trace){const known=(trace||[]).filter(x=>x.usage);if(!known.length)return null;try{const snapshots=await Promise.all(known.map(x=>Usage.record('coach-v8',x.usage,{env:process.env,fetcher:fetch}).catch(()=>null)));return snapshots.filter(Boolean).sort((a,b)=>b.used-a.used)[0]||null;}catch{return null;}}
+ const usageMeta=u=>u?{totalTokens:u.prompt_tokens+u.completion_tokens,promptTokens:u.prompt_tokens,cachedTokens:u.prompt_tokens_details?.cached_tokens||0,completionTokens:u.completion_tokens}:null;
+ if(body.usageOnly===true){let appUsage=null;try{appUsage=await Usage.read(usageKey,{env:process.env,fetcher:fetch});}catch{console.warn('[CoachUsage] Aggregate unavailable');}return res.status(200).json({appUsage,reference:v8Usage?null:Usage.reference(MODEL,process.env),model:usageKey});}
+ if(body.foodLookup!==undefined)return res.status(410).json({error:'La ricerca USDA online non è più attiva. Usa il Master DB locale.'});
+ if(body.semanticV8!==undefined){if(!v8||body.aiConsent!==true)return res.status(403).json({error:'Consenso AI non attivo'});const input=Router.semanticInput(body.semanticV8);if(!input)return res.status(400).json({error:'Ingredienti non validi'});const allowExternal=body.externalV8===true&&body.personalV8!==true&&!input.some(i=>Router.restricted(i.name+' '+i.raw));const result=await Router.semantic({input,env:process.env,fetcher:fetch,allowExternal});const appUsage=await recordV8(result.trace);return res.status(result.status).json({items:result.items,usage:usageMeta(result.usage),providerCalls:result.trace,appUsage,reference:null,...(result.status!==200?{error:'Risoluzione semantica temporaneamente non disponibile'}:{})});}
+ if(!process.env.GROQ_API_KEY&&!v8)return res.status(503).json({error:'Chiave Groq non configurata'});
  const question=String(body.question||'').trim();
  if(!question||question.length>3000)return res.status(400).json({error:'Domanda mancante o troppo lunga'});
  const history=(Array.isArray(body.history)?body.history:[]).slice(-10)
@@ -102,7 +107,15 @@ module.exports=async function handler(req,res){
  const controller=new AbortController();
  const timeout=setTimeout(()=>controller.abort(),45000);
  try{
-  const response=await fetch('https://api.groq.com/openai/v1/chat/completions',{
+  let routed=null;
+  if(v8){
+   if(body.aiConsent!==true)return res.status(403).json({error:'Consenso AI non attivo'});
+   const allowExternal=body.externalV8===true&&!Object.values(scopes).some(Boolean)&&!policy.organizationalOnly&&!Router.restricted(question+' '+history.map(x=>x.content).join(' '));
+   const validate=c=>{const calls=c?.message?.tool_calls;if(!Array.isArray(calls)||!calls.length)return true;if(!tools||c.finish_reason==='length'||calls.length>3)return false;try{return calls.every(call=>{const args=JSON.parse(call.function?.arguments);return call.type==='function'&&/^[-a-zA-Z0-9_]{1,100}$/.test(call.id||'')&&CoachActions.allowedCall(call.function?.name,args,scopes,policy)&&(!modern||Smart.callFitsDefinitions(call.function?.name,args,tools))&&(!intent||call.function?.name!=='nutritrace_prepare'||Smart.intentAllows(intent,args.operation));});}catch{return false;}};
+   routed=await Router.complete({env:process.env,fetcher:fetch,messages,tools,output,question,allowExternal,review:round===0&&!policy.organizationalOnly&&!Object.values(scopes).some(Boolean),validate,signal:controller.signal});
+   if(!routed.ok){const appUsage=await recordV8(routed.trace);return res.status(routed.status).json({code:routed.status===429?'COACH_RATE_LIMIT':'COACH_PROVIDER_UNAVAILABLE',error:'I provider autorizzati non sono disponibili in questo momento. Le funzioni locali restano disponibili.',usage:usageMeta(routed.usage),appUsage,reference:null,providerCalls:routed.trace});}
+  }
+  const response=routed?{ok:true,status:200,headers:routed.headers,json:async()=>routed.data}:await fetch('https://api.groq.com/openai/v1/chat/completions',{
    method:'POST',signal:controller.signal,
    headers:{Authorization:`Bearer ${process.env.GROQ_API_KEY}`,'Content-Type':'application/json'},
    body:JSON.stringify({model:MODEL,temperature:0.3,max_completion_tokens:output,stream:false,messages,...(/^openai\/gpt-oss-(?:20b|120b)$/.test(MODEL)?{reasoning_effort:'low',include_reasoning:false}:{}),...(tools?{tools,tool_choice:'auto',parallel_tool_calls:false}:{})})
@@ -111,8 +124,9 @@ module.exports=async function handler(req,res){
   if(!response.ok)return res.status(502).json({error:`Groq temporaneamente non disponibile (HTTP ${response.status})`});
   const data=await response.json();
   let appUsage=null;const u=Usage.normalize(data.usage),usage=u?{totalTokens:u.prompt+u.completion,promptTokens:u.prompt,cachedTokens:u.cached,completionTokens:u.completion}:null;
-  if(u&&process.env.VERCEL_ENV==='production'){try{appUsage=await Usage.record(MODEL,data.usage,{env:process.env,fetcher:fetch});}catch{console.warn('[CoachUsage] Usage telemetry unavailable');}}
-  const meta={usage,appUsage,providerLimits:Usage.providerLimits(response),model:data.model||MODEL,reference:Usage.reference(MODEL,process.env)};
+  if(routed)appUsage=await recordV8(routed.trace);
+  else if(u&&(v8Usage||process.env.VERCEL_ENV==='production')){try{appUsage=await Usage.record(usageKey,data.usage,{env:process.env,fetcher:fetch});}catch{console.warn('[CoachUsage] Usage telemetry unavailable');}}
+  const meta={usage,appUsage,providerLimits:Usage.providerLimits(response),model:data.model||MODEL,reference:v8Usage?null:Usage.reference(MODEL,process.env),...(routed?{provider:routed.provider,providerCalls:routed.trace}:{})};
   const choice=data?.choices?.[0];
   const finish=choice?.finish_reason||'unknown';
   let answer=choice?.message?.content,toolCalls=[];

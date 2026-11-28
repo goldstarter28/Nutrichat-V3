@@ -13,6 +13,12 @@ function parseTable(raw){const lines=String(raw||'').split(/\r?\n/);const found=
 function parseOriginal(raw){const lines=String(raw||'').split(/\r?\n/);const items=[];let started=false,ended=false;for(let line of lines){line=clean(line).replace(/^(?:ecco\s+la\s+ricetta|ingredienti)\s*:?\s*/i,'');if(!line){if(started)ended=true;continue;}if(ended||/^(?:vorrei|voglio|mi |puoi |potresti|quanto |quante |quanti |come |calcola|procedimento|preparazione|note|porzioni)\b/i.test(line)){if(started)break;continue;}let m=/^(.+?)\s+(\d+(?:[.,]\d+)?(?:[ \u202f]\d{3})*\s*(?:kg|g|gr|grammi|ml|l))\s*$/i.exec(line);if(!m){const reverse=/^(\d+(?:[.,]\d+)?\s*(?:kg|g|gr|grammi|ml|l))\s+(.+)$/i.exec(line);if(reverse)m=[line,reverse[2],reverse[1]];}
  if(m){const q=quantity(m[2]);if(q){items.push({name:clean(m[1]).slice(0,160),...q});started=true;continue;}}
  const eggs=/^(?:uova|uovo)\s+(\d{1,2})$/i.exec(line)||/^(\d{1,2})\s+uov[ao]$/i.exec(line);if(eggs&&Number(eggs[1])>0){items.push({name:'Uova',grams:Number(eggs[1])*50,raw:line,estimate:true,assumption:'50 g edibili per uovo: stima da verificare'});started=true;continue;}
+ const measure='(?:pezzi|pz\\.?|unit[aà]|cucchiai[oa]?|cucchiain[oi]|tazz[ea]|bicchier[ei]|fett[ea]|pizzic[oh]i?|manciat[ea]|spicch[io]|gocc[ei]|bustin[ea]|vasett[oi]|confezion[ei])';
+ const count='(?:\\d+(?:[.,]\\d+)?(?:/\\d+)?|un|uno|una|mezzo|mezza|due|tre|quattro|cinque|sei|sette|otto|nove|dieci)';
+ const prefix=new RegExp('^('+count+'(?:\\s+'+measure+')?)\\s+(?:di\\s+)?(.+)$','i').exec(line);
+ const suffix=new RegExp('^(.+?)\\s*[:–-]?\\s+('+count+'(?:\\s+'+measure+')?)$','i').exec(line);
+ const generic=prefix?{name:prefix[2],raw:prefix[1]}:suffix?{name:suffix[1],raw:suffix[2]}:null;
+ if(generic&&/[a-zà-ÿ]/i.test(generic.name)&&!/^\d+$/.test(generic.name)&&generic.name.length<=160){items.push({name:clean(generic.name),grams:null,raw:generic.raw,estimate:false});started=true;continue;}
  if(started){items.push({name:line.slice(0,160),grams:null,raw:line,estimate:false});}
  }
  return items.length>=2&&items.length<=40?{name:'Ricetta originale',items,servings:null,notes:'',source:'user-text'}:null;}
@@ -59,9 +65,9 @@ async function calculateDraft(d,session){const missing=d.items.filter(i=>!i.choi
  return {draft:{...d,computed:preview?{...preview,partial:missing.length>0,missing:missing.map(i=>i.name),knownCount:known.length,totalItems:d.items.length}:null,calculationError:error},proposal:missing.length?null:proposal};}
 function compareDrafts(original,variant){const a=original?.computed,b=variant?.computed;if(!a||!b||a.partial||b.partial||!(a.per100>0)||!Number.isFinite(b.per100))return null;return {originalPer100:a.per100,variantPer100:b.per100,reduction:100*(a.per100-b.per100)/a.per100};}
 function rememberRemoteFood(f){if(!f||!/^coach-ref-fdc-\d+$/.test(f.id||'')||!Number.isFinite(f.label?.kcal)||f.label.kcal<0||f.label.kcal>1000)return null;const id='db:fdc:'+f.id.slice('coach-ref-fdc-'.length);remoteFoods.set(id,copyFood(f));return referenceFood(id);}
-function publicLookupEnabled(){try{return (root.NutriTraceEnvironment?.storage||root.localStorage).getItem('nutritrace_coach_public_food_lookup_v738')==='yes';}catch{return false;}}
-async function publicFoodLookup(queryOrId){if(!publicLookupEnabled()||typeof root.fetch!=='function')return [];const req=typeof queryOrId==='number'?{id:queryOrId}:{query:String(queryOrId||'').trim().slice(0,80)};const controller=typeof root.AbortController==='function'?new root.AbortController():null,timer=controller?setTimeout(()=>controller.abort(),9000):null;try{const r=await root.fetch('/api/coach-chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({foodLookup:req}),...(controller?{signal:controller.signal}:{})});if(!r.ok)return [];const data=await r.json();return (data.foods||[]).filter(f=>rememberRemoteFood(f));}catch{return [];}finally{if(timer!==null)clearTimeout(timer);}}
-async function resolveReference(id){const f=referenceFood(id);if(f)return f;if(!/^db:fdc:\d+$/.test(id)||!publicLookupEnabled())return null;await publicFoodLookup(Number(id.split(':').at(-1)));return referenceFood(id);}
+function publicLookupEnabled(){return false;}
+async function publicFoodLookup(){return [];}
+async function resolveReference(id){return referenceFood(id);}
 function orderedThreads(threads){return [...(threads||[])].sort((a,b)=>Number(!!b.pinned)-Number(!!a.pinned)||(Number(b.updatedAt)||Number(b.createdAt)||0)-(Number(a.updatedAt)||Number(a.createdAt)||0));}
 
 function RecipeCard({draft,session,find,onProposal,disabled=false}){const R=root.React,h=R.createElement,[d,setD]=R.useState(()=>JSON.parse(JSON.stringify(draft))),[busy,setBusy]=R.useState(false),[error,setError]=R.useState(''),[preview,setPreview]=R.useState(draft.computed||null),[expanded,setExpanded]=R.useState(false);const change=patch=>{setD(v=>({...v,...patch}));setPreview(null);};const rowChange=(i,p)=>{setD(v=>({...v,items:v.items.map((x,j)=>j===i?{...x,...p}:x)}));setPreview(null);};const fmt=v=>v==null?'N/D':Number(v).toLocaleString('it-IT',{maximumFractionDigits:1});

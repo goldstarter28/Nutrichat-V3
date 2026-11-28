@@ -26,3 +26,12 @@ Questi criteri sono requisiti di accettazione per ogni nuova feature, patch, ref
 - Verificare smartphone piccoli, tablet, desktop, orientamenti, tema scuro, zoom, tastiera, focus, dati reali, modalità offline e provider indisponibile.
 - Test di regressione per l'export problematico: il calcolo originale resta disponibile anche se il provider non può creare una variante. Test su ingredienti omonimi e fonti sconosciute; nessuna mutazione durante i calcoli. Verificare realmente un caso end-to-end prima del merge.
 - Non rimuovere funzionalità già operative o consensi. Patch circoscritta, test completi, branch di prova e rollback su errore.
+
+## V8 — requisiti aggiuntivi
+
+- Nessuna correzione manuale specifica per ogni alimento: normalizzazione generale, ricerca locale, batch AI solo per ambiguità/quantità, nuova ricerca con sinonimi, scelta tra candidati reali, calcolo deterministico. L'AI non crea valori nutrizionali o ID.
+- Nessuna nuova API nutrizionale online senza autorizzazione esplicita del proprietario. USDA online disattivata; il Master DB è la fonte principale.
+- Collaborazione selettiva e routing con lista chiusa di modelli gratuiti/quote Free. Niente richieste parallele duplicate, niente web search a pagamento, niente degrado silenzioso della qualità.
+- I consensi non ancora decisi compaiono in alto; concedili o rimandali una volta, poi gestiscili dal menu laterale. L'opt-in ai nuovi fornitori è separato, non implicito.
+- Contatore UTC osservato; mai sommare quote non confrontabili (token, chiamate, Neurons) in un finto totale.
+- Decorazioni del Coach leggere, senza alterare la geometria o la leggibilità. Altre schermate immutate.
