@@ -1383,7 +1383,7 @@ useEffect(()=>{
     },
     recipeCandidates:ingredient=>{const out=coachRecipeLookup737.current({name:ingredient.name,raw:ingredient.name,grams:ingredient.grams,quantity_kind:'mass'},'none');const map=c=>({id:(c.resultType==='personal'?'archive:':'db:')+c.id,name:c.name,source:c.resultType==='personal'?'Archivio personale':'Master DB'});const selected=out.candidates.find(c=>c.candidateKey===out.selectedKey);return {candidates:out.candidates.slice(0,12).map(map),selectedId:selected?map(selected).id:''};},
     resolveFood:async lookupId=>{
-      const token=String(lookupId||'');if(token.startsWith('archive:')){const f=liveData.current.foods.find(f=>f.id===token.slice(8));if(!f)throw Error('Alimento non più presente in archivio.');return structuredClone(f);}
+      const token=String(lookupId||'');if(/^db:(?:crea|fdc):\d+$/.test(token)){const ref=await window.NutriTraceCoachRecipeV737?.resolveReference?.(token);if(!ref)throw Error('Fonte nutrizionale non disponibile.');return {...emptyFood(),...ref,label:{...emptyLabel(),...ref.label},nutrients:[]};}if(token.startsWith('archive:')){const f=liveData.current.foods.find(f=>f.id===token.slice(8));if(!f)throw Error('Alimento non più presente in archivio.');return structuredClone(f);}
       if(!token.startsWith('db:'))throw Error('Identificativo alimento non valido.');const context=lookup73.current,row=context.masterIndex.find(r=>String(r.id)===token.slice(3));if(!row)throw Error('Alimento non trovato nel Master DB. Attendi il caricamento e riprova.');
       const detail=await loadMasterDetail(row);if(!detail)throw Error('Scheda nutrizionale non disponibile.');return {...masterToFood(row,detail,context.masterManifest),id:'master-v73-'+row.id};
     },
@@ -3233,7 +3233,7 @@ function importBackup(event) {
   const entryTimeControl=null;
   const composer=h('article',{className:'card quickDiary v5-quick-diary'},
     h('div',{className:'v5-composer-heading'},h('div',null,h('div',{className:'v5-meal-destination'},h('strong',null,activeMealId?'Aggiungi a '+mealLabel:'Pasto da scegliere'),activeMealId&&h('button',{type:'button',className:'v5-clear-meal',onClick:clearMealChoice,'aria-label':'Togli selezione del pasto'},'×')),h('h2',null,selectedDate===deviceToday?'Cosa hai mangiato oggi?':'Aggiungi al '+shortDate(selectedDate))),
-      h('div',{className:'v5-capture-buttons'},h('button',{className:'v5-icon-button',onClick:()=>openDirectCapture('photo'),'aria-label':'Fotografa il cibo',title:'Foto cibo'},h(window.NutriTraceAurora.Icon,{name:'camera',size:22})),h('button',{className:'v5-icon-button',onClick:()=>openDirectCapture('barcode'),'aria-label':'Scansiona codice a barre',title:'Codice a barre'},h(window.NutriTraceAurora.Icon,{name:'barcode',size:22})))),
+      h('div',{className:'v5-capture-buttons'},h('button',{className:'v5-icon-button',onClick:()=>openDirectCapture('photo'),'aria-label':'Fotografa il cibo',title:'Foto cibo'},h(window.NutriTraceAurora.Icon,{name:'camera',size:27})),h('button',{className:'v5-icon-button',onClick:()=>openDirectCapture('barcode'),'aria-label':'Scansiona codice a barre',title:'Codice a barre'},h(window.NutriTraceAurora.Icon,{name:'barcode',size:27})))),
     h('div',{className:'v5-segmented v5-entry-tabs',role:'group','aria-label':'Metodo di inserimento'},[['food','Alimento'],['text','Lista / ricetta / link'],['recipes','Ricette salvate']].map(([id,label])=>h('button',{key:id,'aria-pressed':entryMode===id,onClick:()=>{if(mutationLock.current)return;setEntryMode(id);setAiMsg('');setEntryFeedback('');}},label))),
     entryMode==='food'&&h(React.Fragment,null,
       h('div',{className:'quickInputs'},h('label',null,'Cerca un alimento',h(NutriTraceFastFoodInput,{value:quickQuery,onQueryChange:text=>{setQuickQuery(text);setQuickAiResult(null);setQuickSelected(null);setAiMsg('');setEntryFeedback('');}})),h('label',null,'Quantità · g',h('input',{'data-v5-grams':true,type:'number',inputMode:'decimal',min:'.1',max:'10000',step:'any',value:grams,placeholder:'Peso',onChange:e=>{setGrams(e.target.value);setAiMsg('');}}))),
@@ -3254,19 +3254,19 @@ function importBackup(event) {
     entryMode==='recipes'&&h(React.Fragment,null,h(V5.Recipes,{recipes:savedRecipes,foods,onPin:toggleRecipePin,onAdd:addSavedRecipe,onNew:()=>{if(mutationLock.current)return;resetTextEntry();setEntryMode('text');},onEdit:editSavedRecipe,onRemove:removeSavedRecipe}))
   );
 
-  return h('main',{className:'aurora-app'},
-    h(window.NutriTraceAurora.Header,{
+  return h('main',{className:'aurora-app'+(tab==='coach'?' aurora-coach-active':'')},
+    tab!=='coach'&&h(window.NutriTraceAurora.Header,{
       darkMode,
       onToggleTheme:()=>setDarkMode(value=>!value),
       onQuickAdd:tab==='oggi'?()=>openEntry(null):undefined
     }),
-    h(window.NutriTraceEnvironment.Switcher,{hasUnsavedChanges:Boolean(wizardOpen||foodDraft||entryOpen||directCapture)}),
+    tab!=='coach'&&h(window.NutriTraceEnvironment.Switcher,{hasUnsavedChanges:Boolean(wizardOpen||foodDraft||entryOpen||directCapture)}),
     window.NutriTraceDemoError&&h('p',{className:'card',role:'alert'},'Demo non caricata: '+window.NutriTraceDemoError+'. Apri Dati e scegli uno storico di 3 mesi.'),
     h(window.NutriTraceAurora.Navigation,{tab,onQuickAdd:tab==='oggi'?()=>openEntry(null):undefined,onChange:next=>{setTab(next);window.scrollTo({top:0,behavior:'instant'});}}),
     v5Notice&&ReactDOM.createPortal(h('div',{className:'v5-toast v641-toast',role:'status'},h('span',null,v5Notice.text),v5Notice.ids&&h('button',{className:'ghost',onClick:()=>{try{persistDiaryChange(liveData.current.foods,liveData.current.logs.filter(l=>!v5Notice.ids.includes(l.id)));setV5Notice(null);}catch(e){setV5Notice({text:e.message});}}},'Annulla'),h('button',{className:'v5-icon-button','aria-label':'Chiudi messaggio',onClick:()=>setV5Notice(null)},'×')),document.body),
     !v5Notice&&achievementNotice&&ReactDOM.createPortal(h('div',{className:'v5-toast v641-toast v641-achievement-toast',role:'status'},h('button',{type:'button',className:'ghost',onClick:()=>{if(mutationLock.current||wizardOpen||foodDraft||directCapture)return;setAchievementNotice(null);closeEntry();setTab('traguardi');}},'🏆 '+achievementNotice+' · Controlla'),h('button',{type:'button',className:'v5-icon-button','aria-label':'Chiudi notifica traguardo',onClick:()=>setAchievementNotice(null)},'×')),document.body),
     tab==='traguardi'&&h(S64.BadgePage,{profile,logs,recipes:savedRecipes,goals,foods,favorites:mealFavorites,qualityState,today:deviceToday,onToggle:v=>setProfile(p=>({...p,gamificationV64:v}))}),
-    tab==='coach'&&h('section',{className:'aurora-coach'},h(window.NutriTraceAurora.PageIntro,{kicker:'INTELLIGENZA ALIMENTARE',title:'Coach AI',description:'Una conversazione intelligente per analizzare e comprendere la tua alimentazione.',icon:'sparkles'}),h(window.NutriTraceAICoach.View,{logs,foods,goals,profile,qualityState,meals,recipes:savedRecipes,actions:coachActions73})),
+    tab==='coach'&&h('section',{className:'aurora-coach'},h(window.NutriTraceAICoach.View,{logs,foods,goals,profile,qualityState,meals,recipes:savedRecipes,actions:coachActions73,appSettings:h(React.Fragment,null,h(window.NutriTraceAurora.Header,{darkMode,onToggleTheme:()=>setDarkMode(value=>!value)}),h(window.NutriTraceEnvironment.Switcher,{hasUnsavedChanges:Boolean(wizardOpen||foodDraft||entryOpen||directCapture)}))})),
     tab==='oggi'&&h('section',{className:'aurora-today'},
       dateNavigator,
       h('div',{className:'v73-day-status'},h(Q61.DayCheck,{date:selectedDate,logs:dayLogs,allLogs:logs,foods,state:qualityState,onStatus:value=>changeQuality(s=>{const days={...s.days};if(value)days[selectedDate]={status:value,signature:Q61.signature(dayLogs)};else delete days[selectedDate];return {...s,days};})})),
