@@ -7,7 +7,7 @@
  const KEYS={foods:'nutritrace_foods',logs:'nutritrace_logs',recipes:'nutritrace_recipes_v5',profile:'nutritrace_profile_v23'};
  const canonical=(field,value)=>JSON.stringify(field==='recipes'?root.NutriTraceDiaryV5.normalizeRecipes(value):value);
  function revision(state){let a=2166136261;const value=JSON.stringify([state.foods,state.logs,state.recipes,state.profile,state.goals,state.qualityState,state.meals]);for(let i=0;i<value.length;i++)a=Math.imul(a^value.charCodeAt(i),16777619);return value.length+':'+(a>>>0).toString(16);}
- function create({getState,setState,storage,searchFoods,resolveFood,openEntry,now=()=>new Date().toISOString(),newId=id}){
+ function create({getState,setState,storage,searchFoods,resolveFood,openEntry,recipeCandidates,now=()=>new Date().toISOString(),newId=id}){
   const undoRecords=new Map();let cachedState=null,cachedRevision=null;
   const rev=s=>{if(!cachedState||['foods','logs','recipes','profile','goals','qualityState','meals'].some(k=>cachedState[k]!==s[k])){cachedState={...s};cachedRevision=revision(s);}return cachedRevision;};
   function transaction(records){const old=records.map(([k])=>[k,storage.getItem(k)]);try{for(const[k,v]of records)storage.setItem(k,v);}catch(e){for(const[k,v]of [...old].reverse()){try{v===null?storage.removeItem(k):storage.setItem(k,v);}catch{}}throw Error('Salvataggio non completato: spazio del browser insufficiente o archivio non disponibile. Nessuna azione è stata confermata.');}}
@@ -39,7 +39,7 @@
    const token=newId(),receipt={message,undoToken:token,operationId};const writes=Object.entries(KEYS).map(([k,key])=>[key,JSON.stringify(next[k])]);writes.push([LEDGER,JSON.stringify([...ledger,{id:operationId,receipt}].slice(-1000))]);transaction(writes);undoRecords.set(token,{before:state,after:revision(next),afterState:next,operationId});if(undoRecords.size>30)undoRecords.delete(undoRecords.keys().next().value);setState(next);return receipt;
   }
   async function undo(token){const row=undoRecords.get(token);if(!row)throw Error('Annullamento non più disponibile in questa sessione.');if(rev(getState())!==row.after)throw Error('Sono intervenute altre modifiche. Per preservarle, modifica direttamente l’elemento interessato.');for(const[field,key]of Object.entries(KEYS)){const raw=storage.getItem(key);if(raw!==null&&canonical(field,JSON.parse(raw))!==canonical(field,row.afterState[field]))throw Error('Sono intervenute modifiche in un’altra scheda. Ricarica prima di continuare.');}let ledger=[];try{ledger=JSON.parse(storage.getItem(LEDGER)||'[]');}catch{}const writes=Object.entries(KEYS).map(([k,key])=>[key,JSON.stringify(row.before[k])]);writes.push([LEDGER,JSON.stringify(ledger.map(x=>x.id===row.operationId?{...x,receipt:{message:'Questa operazione è già stata annullata.',operationId:row.operationId,status:'undone'}}:x))]);transaction(writes);setState(row.before);undoRecords.delete(token);return {message:'Operazione annullata.'};}
-  return {snapshot:()=>{const s=getState();return {...s,revision:rev(s)};},searchFoods,resolveFood,commit,undo,openEntry};
+  return {snapshot:()=>{const s=getState();return {...s,revision:rev(s)};},searchFoods,resolveFood,commit,undo,openEntry,recipeCandidates};
  }
  const api={create,revision,LEDGER};root.NutriTraceAppActionsV73=api;if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof globalThis!=='undefined'?globalThis:this);

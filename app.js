@@ -1364,7 +1364,8 @@ useEffect(()=>{
   const liveData=React.useRef(null),liveReview=React.useRef(null),liveQuick=React.useRef('');
   liveData.current={foods,logs,recipes:savedRecipes,goals,profile,qualityState,meals,today:deviceToday};liveReview.current=recipeReview;liveQuick.current=quickQuery;
 
-  const lookup73=React.useRef(null),coachAdapter73=React.useRef(null);
+  const lookup73=React.useRef(null),coachAdapter73=React.useRef(null),coachRecipeLookup737=React.useRef(null);
+  coachRecipeLookup737.current=ingredientCandidates;
   lookup73.current={masterIndex,masterManifest,datasets,foodLexicon};
   function qualityBadge73(food){const Q=window.NutriTraceFoodQualityV73;const indexed=food.resultType==='master'&&qualityIndex73&&Q.indexResult?Q.indexResult(qualityIndex73,food.id,masterManifest):null;return h(Q.GradeBadge,indexed?{result:indexed}:{food});}
   if(!coachAdapter73.current)coachAdapter73.current=window.NutriTraceAppActionsV73.create({
@@ -1380,6 +1381,7 @@ useEffect(()=>{
       const items=combined.slice(start,start+count).map(r=>({id:r.lookupId,name:r.name,source:r.personal?'Archivio personale':'Master DB',personal:r.personal}));
       return {items,total:combined.length,hasMore:start+items.length<combined.length};
     },
+    recipeCandidates:ingredient=>{const out=coachRecipeLookup737.current({name:ingredient.name,raw:ingredient.name,grams:ingredient.grams,quantity_kind:'mass'},'none');const map=c=>({id:(c.resultType==='personal'?'archive:':'db:')+c.id,name:c.name,source:c.resultType==='personal'?'Archivio personale':'Master DB'});const selected=out.candidates.find(c=>c.candidateKey===out.selectedKey);return {candidates:out.candidates.slice(0,12).map(map),selectedId:selected?map(selected).id:''};},
     resolveFood:async lookupId=>{
       const token=String(lookupId||'');if(token.startsWith('archive:')){const f=liveData.current.foods.find(f=>f.id===token.slice(8));if(!f)throw Error('Alimento non più presente in archivio.');return structuredClone(f);}
       if(!token.startsWith('db:'))throw Error('Identificativo alimento non valido.');const context=lookup73.current,row=context.masterIndex.find(r=>String(r.id)===token.slice(3));if(!row)throw Error('Alimento non trovato nel Master DB. Attendi il caricamento e riprova.');
