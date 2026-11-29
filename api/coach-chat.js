@@ -85,7 +85,7 @@ function quotaError(res,status,details){
 // alternative executor when parsing, matching or persistence fails.
 function requiresLocalMutation(question) {
  const command=Pantry.classify(question);
- return !!(command&&['pantry','shopping','transfer'].includes(command.kind)||Pantry.fallbackTarget(question));
+ return !!(command&&['pantry','shopping','transfer'].includes(command.kind)||Pantry.fallbackTarget(question)||Pantry.contextualRequest(question,[])?.kind==='clarify'&&/^(?:annulla|ripristina|torna indietro)\b/.test(Pantry.norm(question)));
 }
 function operationContextV872(value,scopes,consent) {
  if(value===undefined||value===null)return null;
@@ -97,7 +97,7 @@ function operationContextV872(value,scopes,consent) {
  if(pantry.some(x=>!x.name||x.grams===undefined))throw Error('Invalid pantry snapshot');
  const events=value.events.map(x=>{
   if(!/^[a-zA-Z0-9_-]{1,60}$/.test(x?.operation||'')||!['pantry','shopping','transfer'].includes(x?.kind)||!['pending','applied','failed','undone','cancelled'].includes(x?.status)||!Array.isArray(x?.changes)||x.changes.length>40)throw Error('Invalid operation event');
-  const changes=x.changes.map(c=>({mode:c?.mode,name:text(c?.name,100),grams:mass(c?.grams)}));
+  const changes=x.changes.map(c=>{const row={mode:c?.mode,name:text(c?.name,100),grams:mass(c?.grams)};if(x.status==='applied'&&x.receiptVerified===true){for(const k of ['beforeGrams','afterGrams'])if(Object.hasOwn(c||{},k)&&mass(c[k])!==undefined)row[k]=mass(c[k]);}return row;});
   if(changes.some(c=>!['add','subtract','remove','set','transfer'].includes(c.mode)||!c.name||c.grams===undefined))throw Error('Invalid operation changes');
   return {operation:x.operation,kind:x.kind,status:x.status,request:text(x.request,500),changes,receiptVerified:x.status==='applied'&&x.receiptVerified===true};
  });
@@ -271,7 +271,8 @@ module.exports=async function handler(req,res){
   if((typeof answer!=='string'||!answer.trim())&&!toolCalls.length)return res.status(502).json({...meta,error:'Groq non ha restituito testo o funzioni utilizzabili'});
   answer=typeof answer==='string'?answer:'';
   // Free-form text is never a receipt. A real prepare call is still validated and rendered by the client.
-  const receiptClaim=Recipe.falseClaim(answer)||Pantry.falseWrite(answer,{inventory:!!operationContext||/\b(?:dispensa|scorte|spesa)\b/i.test(question)});
+  const inventoryClaim=!!operationContext||/\b(?:dispensa|scorte|spesa)\b/i.test(question),hasPrepare=toolCalls.some(c=>c.function.name==='nutritrace_prepare');
+  const receiptClaim=Recipe.falseClaim(answer)||Pantry.falseWrite(answer,{inventory:inventoryClaim})||!hasPrepare&&Pantry.falseProposal(answer,{inventory:inventoryClaim});
   if(receiptClaim)answer=toolCalls.some(c=>c.function.name==='nutritrace_prepare')?'È disponibile una proposta da verificare e confermare. Nessuna modifica è stata ancora applicata.':'Non è stata confermata alcuna modifica nell’app. Il testo generato non aggiorna i dati; serve una proposta valida e la conferma locale.';
   const attachmentChecked=filterAttachmentReply(answer,attachmentText||history.filter(x=>x.role==='user'&&/Contenuto già letto dell.allegato/.test(x.content)).map(x=>x.content).join('\n'));answer=attachmentChecked.answer;
   const scientificChecked=filterScientificReply(answer,{question,userHistory});answer=scientificChecked.answer;

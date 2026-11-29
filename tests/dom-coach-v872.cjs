@@ -6,7 +6,7 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
 const {setup,wait,until}=require('./dom-v73.cjs');
 const APP=path.resolve(__dirname,'..');
 const copy=x=>JSON.parse(JSON.stringify(x));
-const report={version:'8.7.2',generatedAt:new Date().toISOString(),scope:'Actual React application, bundled master database, UI confirmations, local persistence and reload; mocked remote responses only.',checks:[],limitations:['Does not verify live AI quality, account quotas or deployed configuration.','Does not verify service-worker lifecycle, actual device layout, image codecs or camera.']};
+const report={version:'8.7.3',generatedAt:new Date().toISOString(),scope:'Actual React application, bundled master database, UI confirmations, local persistence and reload; mocked remote responses only.',checks:[],limitations:['Does not verify live AI quality, account quotas or deployed configuration.','Does not verify service-worker lifecycle, actual device layout, image codecs or camera.']};
 const apps=[];
 async function fixture(saved=null){
   // The shared harness normally seeds a demonstration pantry. Override only
@@ -186,6 +186,16 @@ const modes=p=>copy(p.payload.changes.map(x=>x.mode));
     assert.deepEqual(copy(missing),[[flour,500],[butter,250]]);
     const before=JSON.stringify(a.pantry());await a.send(q);assert.equal(a.last().actions.length,0);assert.match(a.last().content,/già trasferit|nessuna modifica/i);assert.equal(JSON.stringify(a.pantry()),before);assert.equal(a.modelApi().length,0);
   });
+  await suite('V873 exact natural-language audit, contextual set, scoped undo and remaining purchases',async()=>{
+    const a=await fixture();await a.send('Aggiungi alla mia dispensa 500 g di farina 00, 6 uova, 1 litro di latte e 200 g di cioccolato fondente.');const [flour,egg,milk,chocolate]=a.proposal().payload.changes.map(x=>x.foodId);await a.apply();
+    await a.send('Ho utilizzato 150 g di farina, 2 uova e 200 ml di latte. Aggiorna la mia dispensa.');await a.apply();await a.send('Rimuovi dalla dispensa il cioccolato fondente e le uova.');await a.apply();await a.send('Mi sono rimasti soltanto due etti di farina e mezzo litro di latte, sistema la dispensa.');await a.apply();assert.equal(a.grams(flour),200);assert.equal(a.grams(milk),515);
+    for(let i=0;i<2;i++){await a.send('Per quanto riguarda la farina, sei sicuro della quantità che hai registrato?');assert.match(a.last().content,/prima: 500 g; dopo: 350 g/);assert.match(a.last().content,/prima: 350 g; dopo: 200 g/);assert.doesNotMatch(a.last().content,/700 g|550 g|515 ml/);assert.equal(a.last().localOnly,true);}
+    await a.send('Puoi metterla a 250 per favore?');assert.equal(a.proposal().payload.changes[0].grams,250);const target=a.proposal().id;assert.equal(a.grams(flour),200);await a.apply();assert.equal(a.grams(flour),250);await a.send("Annulla l'ultima modifica alla dispensa.");assert.equal(a.last().undoRequestV872.actionId,target);assert.equal(a.grams(flour),250);const card=a.q('[aria-label="Conferma annullamento"]');assert.ok(card);a.button('Conferma annullamento',card).click();await until(()=>a.last().undoRequestV872.status==='applied'||a.q('.coach-error',card),'Undo confirmation settles',15000);assert.equal(a.last().undoRequestV872.status,'applied');assert.equal(a.grams(flour),200);
+    await a.send('Aggiungi 500 g di riso alla dispensa.');const rice=a.proposal().payload.changes[0].foodId;await a.apply();await a.send('Ho utilizzato 100 g di riso crudo.');assert.equal(a.proposal().payload.changes[0].foodId,rice);await a.apply();assert.equal(a.grams(rice),400);
+    await a.send('Aggiungi anche 200 g di riso cotto.');const cooked=a.proposal().payload.changes[0].foodId;assert.notEqual(cooked,rice);await a.apply();assert.equal(a.grams(cooked),200);assert.equal(a.grams(rice),400);
+    await a.send('Aggiungi alla lista della spesa 1 kg di farina 00, 200 g di burro e 1 litro di latte.');const butter=a.proposal().payload.changes[1].foodId;await a.apply();await a.send('Ho comprato tutto tranne il burro e ho comprato solo 500 g di farina.');assert.equal(a.proposal().payload.kind,'transfer');assert.equal(a.grams(flour),200);await a.apply();assert.equal(a.grams(flour),700);assert.equal(a.grams(milk),1545);assert.equal(a.grams(butter),undefined);
+    await a.send('Cosa mi manca ancora da comprare?');assert.equal(a.last().cards[0].kind,'shopping');assert.match(a.last().content,/Burro: 200 g/i);assert.match(a.last().content,/Farina.*500 g/i);await a.send('Ho comprato anche i 500 g di farina rimanenti.');await a.apply();assert.equal(a.grams(flour),1200);await a.send('Ho già trasferito la farina nella dispensa?');assert.match(a.last().content,/tutta la quantità/);assert.equal(a.modelApi().length,0);
+  });
   await suite('Failed storage writes leave pantry unchanged and cannot display applied success',async()=>{
     const a=await fixture();await a.send('Aggiungi alla dispensa 500 g di farina 00');const flour=a.proposal().payload.changes[0].foodId;await a.apply();
     await a.send('Togli dalla dispensa 100 g di farina');const p=a.proposal(),before=a.w.NutriTraceEnvironment.storage.getItem('nutritrace_profile_v23');
@@ -238,7 +248,7 @@ const modes=p=>copy(p.payload.changes.map(x=>x.mode));
     assert.ok(!a.all('button',modal).some(x=>/^Verifica(?:\s|$)/.test(x.textContent.trim())));
     assert.ok(a.api().every(x=>x.body?.usageOnly===true),'Only a counter read is allowed');
     assert.ok(!a.api().some(x=>x.body?.probeV871));
-    assert.equal(a.q('[data-coach-version]',modal)?.textContent,'Coach V8.7.2');
+    assert.equal(a.q('[data-coach-version]',modal)?.textContent,'Coach V8.7.3');
   });
   report.errors=apps.flatMap(a=>a.errors);report.warnings=[...new Set(apps.flatMap(a=>a.warnings))];
   report.status=report.checks.some(c=>c.status==='FAIL')||report.errors.length?'FAIL':'PASS';
