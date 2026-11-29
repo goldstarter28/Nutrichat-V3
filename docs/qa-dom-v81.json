@@ -1,0 +1,73 @@
+{
+  "version": "8.1",
+  "generatedAt": "2026-11-29T00:01:13.379Z",
+  "scope": "Real React application, real bundled DB, mocked provider responses and image canvas.",
+  "checks": [
+    {
+      "name": "Coach mounts, plus and microphone coexist; standalone greeting uses zero AI calls",
+      "status": "PASS"
+    },
+    {
+      "name": "Exact incident recipe: only unresolved fields sent; edible mass and both verified cards preserved",
+      "status": "PASS"
+    },
+    {
+      "name": "Usage popup reports input/output and per-provider trace without a fictitious unified quota",
+      "status": "PASS"
+    },
+    {
+      "name": "Text file extraction and direct transcription remain local and spend zero AI tokens",
+      "status": "PASS"
+    },
+    {
+      "name": "Photo is read once; follow-up reuses text and stores no image bytes in chat/export state",
+      "status": "PASS"
+    },
+    {
+      "name": "Prior local diabetes declaration survives prompt pruning, blocks advice and allows information",
+      "status": "PASS"
+    },
+    {
+      "name": "All operations leave the existing user nutrition data unchanged",
+      "status": "PASS"
+    }
+  ],
+  "limitations": [
+    "No live model quality/token/quota measurement",
+    "No real browser visual/device camera validation",
+    "Image codec and canvas mocked; actual attachment pipeline and UI exercised"
+  ],
+  "recipe": {
+    "inputItems": 10,
+    "localIdentitiesBeforeSemantic": 9,
+    "semanticRows": 2,
+    "endpointRequests": 2,
+    "originalMass": 1575.8,
+    "originalKcal": 2954.53,
+    "fixtureReportedTokens": 680
+  },
+  "status": "PASS",
+  "errors": [],
+  "warnings": [],
+  "apiSummary": [
+    {
+      "phase": "semantic",
+      "ingredients": [
+        "Cannella in polvere",
+        "Sale fino"
+      ]
+    },
+    {
+      "phase": "chat"
+    },
+    {
+      "phase": "vision"
+    },
+    {
+      "phase": "chat"
+    },
+    {
+      "phase": "chat"
+    }
+  ]
+}

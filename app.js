@@ -994,7 +994,14 @@ function searchMasterIndex(q,index,limit=12){
   return ranked;
 }
 async function loadMasterDetail(row){
-  const c=Number(row.chunk); if(!masterChunkCache.has(c)) masterChunkCache.set(c,fetch(`${MASTER_BASE}/chunks/${String(c).padStart(2,'0')}.json`).then(r=>{if(!r.ok)throw new Error('Chunk Master DB non disponibile');return r.json();}));
+  const c=Number(row.chunk);
+  if(!Number.isInteger(c)||c<0)throw new Error('Riferimento Master DB non valido');
+  if(!masterChunkCache.has(c)){
+    const pending=fetch(`${MASTER_BASE}/chunks/${String(c).padStart(2,'0')}.json`).then(r=>{if(!r.ok)throw new Error('Chunk Master DB non disponibile');return r.json();}).then(data=>{if(!data||typeof data!=='object'||Array.isArray(data))throw new Error('Chunk Master DB non valido');return data;});
+    masterChunkCache.set(c,pending);
+    // A temporary network error must not poison this chunk for the rest of the session.
+    pending.catch(()=>{if(masterChunkCache.get(c)===pending)masterChunkCache.delete(c);});
+  }
   const data=await masterChunkCache.get(c); return data[String(row.id)]||null;
 }
 function masterGrade(arr){ return String(arr?.[6]||'C').toUpperCase(); }
@@ -1366,7 +1373,7 @@ useEffect(()=>{
 
   const lookup73=React.useRef(null),coachAdapter73=React.useRef(null),coachRecipeLookup737=React.useRef(null);
   coachRecipeLookup737.current=ingredientCandidates;
-  lookup73.current={masterIndex,masterManifest,datasets,foodLexicon};
+  lookup73.current={masterIndex,masterManifest,datasets,foodLexicon,standardPortions:appConfig.standardPortions};
   function qualityBadge73(food){const Q=window.NutriTraceFoodQualityV73;const indexed=food.resultType==='master'&&qualityIndex73&&Q.indexResult?Q.indexResult(qualityIndex73,food.id,masterManifest):null;return h(Q.GradeBadge,indexed?{result:indexed}:{food});}
   if(!coachAdapter73.current)coachAdapter73.current=window.NutriTraceAppActionsV73.create({
     getState:()=>liveData.current,
@@ -1381,7 +1388,8 @@ useEffect(()=>{
       const items=combined.slice(start,start+count).map(r=>({id:r.lookupId,name:r.name,source:r.personal?'Archivio personale':'Master DB',personal:r.personal}));
       return {items,total:combined.length,hasMore:start+items.length<combined.length};
     },
-    recipeCandidates:ingredient=>{const out=coachRecipeLookup737.current({name:ingredient.name,raw:ingredient.name,grams:ingredient.grams,quantity_kind:'mass'},'none');const map=c=>({id:(c.resultType==='personal'?'archive:':'db:')+c.id,name:c.name,source:c.resultType==='personal'?'Archivio personale':'Master DB'});const selected=out.candidates.find(c=>c.candidateKey===out.selectedKey);return {candidates:out.candidates.slice(0,12).map(map),selectedId:selected?map(selected).id:''};},
+    recipeCandidates:(ingredient,{personalOnly=false}={})=>{if(personalOnly){const normalize=window.NutriTraceCoachFoodResolverV81?.norm||(value=>String(value||'').trim().toLowerCase());const name=normalize(ingredient.name),row=liveData.current.foods.find(f=>normalize(f.name)===name);return row?{selectedId:'archive:'+row.id,candidates:[{id:'archive:'+row.id,name:row.name,source:'Archivio personale'}]}:{selectedId:'',candidates:[]};}const out=coachRecipeLookup737.current({...ingredient,name:ingredient.name,raw:ingredient.raw||ingredient.name,grams:ingredient.grams,quantity_kind:ingredient.grams>0?'mass':ingredient.quantity_kind},'none');const map=c=>({id:(c.resultType==='personal'?'archive:':'db:')+c.id,name:c.name,officialName:c.officialName||'',name_en:c.name_en||'',aliases:Array.isArray(c.aliases)?c.aliases.slice(0,12):[],score:Number(c.score)||0,relatedOnly:c.relatedOnlyV733===true,source:c.resultType==='personal'?'Archivio personale':'Master DB'});const selected=out.candidates.find(c=>c.candidateKey===out.selectedKey);return {candidates:out.candidates.slice(0,16).map(map),selectedId:selected?map(selected).id:''};},
+    recipeCatalog:()=>({index:lookup73.current.masterIndex,manifest:lookup73.current.masterManifest,lexicon:lookup73.current.foodLexicon,portions:lookup73.current.standardPortions}),
     resolveFood:async lookupId=>{
       const token=String(lookupId||'');if(/^db:(?:crea|fdc):\d+$/.test(token)){const ref=await window.NutriTraceCoachRecipeV737?.resolveReference?.(token);if(!ref)throw Error('Fonte nutrizionale non disponibile.');return {...emptyFood(),...ref,label:{...emptyLabel(),...ref.label},nutrients:[]};}if(token.startsWith('archive:')){const f=liveData.current.foods.find(f=>f.id===token.slice(8));if(!f)throw Error('Alimento non più presente in archivio.');return structuredClone(f);}
       if(!token.startsWith('db:'))throw Error('Identificativo alimento non valido.');const context=lookup73.current,row=context.masterIndex.find(r=>String(r.id)===token.slice(3));if(!row)throw Error('Alimento non trovato nel Master DB. Attendi il caricamento e riprova.');

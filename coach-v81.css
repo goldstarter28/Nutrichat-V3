@@ -1,0 +1,28 @@
+/* V8.1 Coach-only controls: attachments and observed usage. */
+.coach-v738 .coach-attachments-v81{display:grid;gap:6px;max-height:min(35dvh,240px);overflow:auto;padding:5px 2px}
+.coach-v738 .coach-attachments-v81>small{color:var(--muted);font-size:11px;line-height:1.35}
+.coach-v738 .coach-attachment-v81{display:flex;gap:8px;align-items:flex-start;border:1px solid var(--line);border-radius:12px;padding:7px;min-width:0}
+.coach-v738 .coach-attachment-v81>div{flex:1;min-width:0}
+.coach-v738 .coach-attachment-v81 strong,.coach-v738 .coach-attachment-v81 small{display:block;overflow-wrap:anywhere;font-size:12px;line-height:1.4}
+.coach-v738 .coach-attachment-v81 small{color:var(--muted)}
+.coach-v738 .coach-attachment-v81 img{width:48px;height:54px;object-fit:contain;border-radius:6px;background:var(--card)}
+.coach-v738 .coach-attachment-remove-v81{min-width:36px;min-height:36px;padding:4px;flex:none}
+.coach-v738 .coach-attachment-v81 details{margin-top:4px;font-size:12px}
+.aurora-coach .v5-coach.coach-v738 .coach-attachment-v81 textarea{width:100%;min-height:70px;font-size:14px}
+.coach-v738 .coach-attachment-status-v81{font-size:12px;margin:0;color:var(--muted)}
+.coach-v738 .coach-attachment-names-v81{display:flex;gap:7px;flex-wrap:wrap;font-size:12px;overflow-wrap:anywhere}
+.coach-v738 .coach-attachment-extract-v81,.coach-v738 .coach-token-detail-v81{font-size:12px;margin:8px 0;color:var(--muted)}
+.coach-v738 .coach-attachment-extract-v81 pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:240px;overflow:auto;padding:8px;border:1px solid var(--line);border-radius:8px;font-family:inherit}
+.coach-v738 .coach-token-detail-v81 summary,.coach-v738 .coach-attachment-extract-v81 summary{cursor:pointer;min-height:28px;display:list-item}
+.coach-v738 .coach-token-detail-v81 p{font-size:12px;margin:5px 0;overflow-wrap:anywhere}
+.coach-v738 .coach-token-detail-v81 ul{margin:5px 0;padding-left:18px}
+.coach-v738 .coach-usage-modal-v81 p{font-size:14px;line-height:1.5}
+.coach-v738 .coach-usage-modal-v81 small{color:var(--muted)}
+.coach-v738 .coach-usage-table-v81{overflow:auto}
+.coach-v738 .coach-usage-table-v81 table{width:100%;border-collapse:collapse;font-size:13px}
+.coach-v738 .coach-usage-table-v81 th,.coach-v738 .coach-usage-table-v81 td{padding:8px 6px;text-align:left;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums;vertical-align:top}
+.coach-v738 .coach-usage-table-v81 td small{display:block;font-size:11px;overflow-wrap:anywhere}
+.coach-v738 .coach-provider-links-v81{display:flex;flex-wrap:wrap;gap:8px 16px;margin:14px 0;font-size:13px}
+.coach-v738 .coach-provider-links-v81 a{color:var(--accent);text-decoration:underline;min-height:30px}
+.coach-v738 .coach-composer-line-v738 .coach-attach-v81{font-size:23px;line-height:1;padding:5px;min-width:42px}
+@media(max-width:380px){.coach-v738 .coach-composer-line-v738{gap:3px}.coach-v738 .coach-composer-line-v738 .coach-btn{min-width:38px;padding:5px}.aurora-coach .v5-coach.coach-v738 .coach-composer-line-v738 textarea{padding:10px 7px}.coach-v738 .coach-usage-table-v81 th,.coach-v738 .coach-usage-table-v81 td{padding:6px 3px}}
