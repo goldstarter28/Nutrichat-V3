@@ -15,6 +15,7 @@ function build({question='',intent='',tools=false,policy={},context={}}={}){
  if(policy.organizationalOnly===true)system+=' Profilo protetto: solo organizzazione nell’app; niente piano o raccomandazioni nutrizionali personali.';
  else if(policy.automaticNutritionAllowed!==true)system+=' Nessun piano quantitativo personale; sono possibili informazioni generali e calcoli su ricette.';
  if(recipeRequest(question,intent))system+=RECIPE;
+ if(!recipeRequest(question,intent)&&/\b(?:amido|zuccher\w*|glucosio|fruttosio|saccarosio|metabol\w*|evidenz\w*|scientific\w*|studi|letteratura|carboidrat\w*|glicem\w*)\b/i.test(question))system+=' Spiega in prosa fluida, parti dalla risposta e completa la conclusione; al massimo una tabella utile. Distingui dose, contesto, matrice alimentare, sostituzione isocalorica ed eccesso energetico. Non dedurre la glicemia dal solo tipo di carboidrato. Non inventare studi, autori, anni, DOI, percentuali o risultati: non hai consultato fonti online; cita solo riferimenti forniti e dichiara il limite. Evita precisione ingiustificata e associazioni presentate come causalità.';
  if(tools)system+=TOOLS;
  if(Object.keys(context||{}).some(k=>!['schema','date','scopes','intent','automaticNutritionAllowed','organizationalOnly','conversationMemory','lastPass'].includes(k)))system+=RECORDS;
  if(/\b(?:diabet\w*|prediabet\w*|glicem\w*|insulina|farmac\w*|patolog\w*|allerg\w*|condizion\w* particolar\w*|gravid\w*|terapi\w*)\b/i.test(question))system+=CLINICAL;

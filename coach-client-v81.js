@@ -3,6 +3,7 @@
 'use strict';
 const n=v=>Number.isFinite(Number(v))&&Number(v)>=0?Number(v):0;
 const clean=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+function genericQuestion(q){q=String(q||'').trim();return q.length>12&&q.length<=600&&/^(?:spieg(?:a|ami)|definisc(?:i|imi)|qual(?:e|i) (?:è|sono)|che cos(?:a|['’]è)|cosa (?:sono|significa)|fammi un['’]analisi|confronta|descrivi)\b/i.test(q)&&/\b(?:amido|zuccher\w*|glucosio|fruttosio|saccarosio|carboidrat\w*|protein\w*|grass\w*|fibr\w*|vitamin\w*|minerali|metabol\w*|nutrient\w*|aliment\w*|digest\w*|calori\w*|glicem\w*)\b/i.test(q)&&!/\b(?:diabet\w*|prediabet\w*|insulina|farmac\w*|diagnos\w*|patolog\w*|terapi\w*|allerg\w*|gravid\w*|anoress\w*|bulimi\w*|disturb\w* aliment\w*|malatti\w*|glicemia|clinica|sintom\w*)\b/i.test(q)&&!/[0-9@]|https?:|\b(?:mio|mia|miei|mie|nostr\w*|mi|me|per me|ho|assumo|mangio|mangiat\w*|soffro|figli\w*|famigli\w*|sono un[ao]?|peso|diario|dispensa|archivio|ricett\w*|profilo|obiettiv\w*|oggi|ieri|precedent\w*|quest[oaie]|quell[oaie]|salv\w*|registr\w*|nome|email|indirizzo)\b/i.test(q);}
 function localReply(question){
  const q=clean(question).replace(/[!?.,;:]+$/g,'').trim();
  if(/^(?:ciao|salve|buongiorno|buonasera|buona sera|hey|ehi)(?: coach(?: ai)?)?$/.test(q))return 'Ciao! Come posso aiutarti oggi?';
@@ -49,7 +50,7 @@ function recipeAnswer(answer,draft,{unverified=false}={}){
   if(/\d/.test(plain)&&(/\b(?:kcal|calorie|kilocalorie)\b/i.test(plain)||/\d[^\n]*%[^\n]*(?:caloric|legger)|(?:caloric|legger)[^\n]*\d[^\n]*%/i.test(plain)))continue;
   out.push(line);
  }
- const prose=out.join('\n').replace(/\n{4,}/g,'\n\n').trim();
+ const heading=l=>/^\s*#{1,6}\s+\S|^\s*\*\*[^*]+\*\*\s*$/.test(l),meaningful=l=>l.trim()&&!/^\s*(?:---+|___+|\*\*\*+)\s*$/.test(l);const prose=out.filter((l,i)=>{if(!heading(l))return true;for(let j=i+1;j<out.length;j++){if(heading(out[j]))return false;if(meaningful(out[j]))return true;}return false;}).join('\n').replace(/\n{3,}/g,'\n\n').trim();
  const tab=draft?.items?.length?['','', '**'+(draft.name||'Ingredienti')+'**','| Ingrediente | Quantità |','|---|---:|',...draft.items.map(x=>'| '+cleanCell(x.name)+' | '+(x.grams>0?Number(x.grams).toLocaleString('it-IT',{maximumFractionDigits:2})+' g':cleanCell(x.raw||'Non indicata'))+' |')].join('\n'):'';
  return (prose+tab).trim()+'\n\n'+(unverified?'La proposta della variante è riportata come testo non verificato. Mancano la scheda della variante e i relativi calcoli dal database.':'I valori nutrizionali verificati, le stime e le fonti sono nelle schede qui sotto.');
 }
@@ -78,5 +79,5 @@ function dailyProviders(threads,date){
  return traceStats(trace);
 }
 function usageBreakdown(app,local,date){const total=app?.date===date?n(app.totalTokens??(n(app.prompt)+n(app.completion))):null;const rows=Array.isArray(app?.models)?app.models.filter(x=>x&&typeof x.provider==='string'&&typeof x.model==='string'):[];const attributed=rows.reduce((sum,x)=>sum+n(x.prompt)+n(x.completion),0);return {total,rows,attributed,unattributed:total===null?null:Math.max(0,total-attributed),consistent:total===null||attributed<=total,localTotal:n(local?.total),localRows:local?.providers||[]};}
-return {localReply,recipeContext,historyMessages,hasAttachmentContext,directAttachmentQuestion,joinedAttachments,recipeAnswer,responseStatus,traceStats,dailyProviders,usageBreakdown};
+return {genericQuestion,localReply,recipeContext,historyMessages,hasAttachmentContext,directAttachmentQuestion,joinedAttachments,recipeAnswer,responseStatus,traceStats,dailyProviders,usageBreakdown};
 });
