@@ -9,7 +9,7 @@ const singular=v=>({uova:'uovo',uovi:'uovo',ceci:'ceci',pomodori:'pomodoro',limo
 function sameName(a,b){return tokens(a).map(singular).join(' ')===tokens(b).map(singular).join(' ');}
 // V873: a generic rice query can resolve an explicitly matching preparation,
 // never a noodle, composite dish, or named variety guessed from a loose token.
-function riceState(q){const t=norm(q);if(/^(?:pasta(?: bianca)? (?:cotta|bollita)|pasta (?:cooked|boiled))$/.test(t))return "pasta-cooked";if(/^(?:riso(?: bianco)?(?: crudo| secco)?|rice(?: white)?(?: raw| dry)?|(?:raw|dry) (?:white )?rice)$/.test(t))return 'raw';if(/^(?:riso(?: bianco)? (?:cotto|bollito|lessato)|rice (?:boiled|cooked)|(?:boiled|cooked) rice)$/.test(t))return 'cooked';return null;}
+function riceState(q){const t=norm(q);if(/^pasta\b/.test(t)&&/\b(?:cotta|bollita|lessata|cooked|boiled)\b/.test(t)&&!/\b(?:integrale|wholemeal|verde|green|fresca|fresh|uovo|egg|ripiena|stuffed|senza glutine|gluten free|mais|corn|riso|rice|sugo|sauce|barilla)\b/.test(t)&&tokens(t).every(w=>/^(?:pasta|bianca|bianco|normale|comune|classica|gialla|giallo|quella|piu|di|semola|grano|duro|cotta|bollita|lessata|plain|white|cooked|boiled)$/.test(w)))return 'pasta-cooked';if(/^(?:pasta(?: bianca)? (?:cotta|bollita)|pasta (?:cooked|boiled))$/.test(t))return "pasta-cooked";if(/^(?:riso(?: bianco)?(?: crudo| secco)?|rice(?: white)?(?: raw| dry)?|(?:raw|dry) (?:white )?rice)$/.test(t))return 'raw';if(/^(?:riso(?: bianco)? (?:cotto|bollito|lessato)|rice (?:boiled|cooked)|(?:boiled|cooked) rice)$/.test(t))return 'cooked';return null;}
 function riceMatch(q,rows){const state=riceState(q);if(!state)return null;if(state==='pasta-cooked'){const hits=new Map();for(const x of rows||[]){if(x.relatedOnly)continue;const names=[x.name,x.officialName,x.name_en].filter(Boolean).map(norm);if(names.some(n=>/\b(?:green|verde|fresh|fresca|egg|uovo|ripien\w*|stuffed|sugo|sauce|wholemeal|integrale)\b/.test(n)))continue;if(names.some(n=>/^(?:pasta(?: bianca| di semola)? (?:cotta|bollita)|pasta(?: white| plain| dried)? (?:cooked|boiled)|(?:cooked|boiled) pasta)$/.test(n)))hits.set(x.foodId||x.id,x);}return hits.size===1?[...hits.values()][0]:null;}const hits=new Map();for(const x of rows||[]){if(x.relatedOnly)continue;const names=[x.name,x.officialName,x.name_en].filter(Boolean).map(norm);if(names.some(n=>/\b(?:noodles?|pasta|spaghetti|sugo|tomato|pomodoro|risotto|fried|fritto|condito|salad|insalata|con|with)\b/.test(n)))continue;const raw=names.some(n=>/^(?:riso(?: brillato| bianco)?(?: crudo| secco)?|rice(?: polished| white)? raw|(?:raw|dry) (?:white )?rice)$/.test(n)),cooked=names.some(n=>/^(?:riso(?: bianco)? (?:cotto|bollito|lessato)|rice (?:boiled|cooked)|(?:boiled|cooked) rice)$/.test(n));if(raw&&cooked)continue;if(state==='raw'&&raw&&!cooked||state==='cooked'&&cooked&&!raw){const id=x.foodId||x.id;if(id)hits.set(id,x);}}return hits.size===1?[...hits.values()][0]:null;}
 function matchName(q,rows){const exact=rows.filter(x=>[x.name,x.officialName,...(x.aliases||[])].some(n=>sameName(q,n)));if(exact.length===1)return exact[0];if(exact.length>1)return null;const t=tokens(q).map(singular);const found=rows.filter(x=>{const s=tokens(x.name).map(singular);return t.length&&t.every(w=>s.includes(w));});return found.length===1?found[0]:null;}
 const words={zero:0,uno:1,una:1,un:1,due:2,tre:3,quattro:4,cinque:5,sei:6,sette:7,otto:8,nove:9,dieci:10,mezzo:.5,mezza:.5};
@@ -19,6 +19,7 @@ function splitItems(s){return String(s).replace(/^(?:questi (?:alimenti|cibi|ing
 // Only remove an explicit inventory-update suffix; never discard another food operation.
 function cleanCommand(question){
  let q=String(question||'').replace(/[\u00a0\u202f]/g,' ').trim();
+ q=q.replace(/[.!?]\s*(?=(?:alla|nella|dalla|in)\s+(?:dispensa|(?:lista della )?spesa)\b)/gi,' ');
  q=q.replace(/\b(?:mia|mio|nostra|nostro)\s+(?=dispensa|lista della spesa|spesa)/gi,'');
  for(let i=0;i<8;i++)q=q.replace(/^(?:(?:ok|allora|ora|adesso|per favore|va bene)[, ]+|puoi |potresti |mi puoi |mi potresti |vorrei |mi (?=aggiungi|inserisci|metti|togli|rimuovi))/i,'');
  q=q.replace(/^(aggiungimi|aggiungeresti|aggiungere|aggiungici)\b/i,'aggiungi').replace(/^(inseriscimi|inserire|inseriresti|inseriscici)\b/i,'inserisci').replace(/^(mettimi|mettere|metteresti|mettici)\b/i,'metti');
@@ -98,6 +99,22 @@ function contextualRequest(question,history=[]){
   const applied=[...actions].reverse().find(a=>a.status==='applied'&&a.result?.status!=='undone'&&typeof a.result?.undoToken==='string'&&(!destination||a.payload?.kind===destination||a.payload?.kind==='transfer'));
   return applied?{kind:'undo',actionId:applied.id,undoToken:applied.result.undoToken}:{kind:'clarify',message:'Non trovo un’operazione applicata con annullamento disponibile. Nessuna modifica eseguita.'};
  }
+ // Pronoun-only consumption follows an immediately preceding single verified item.
+ const previousUser=[...history].reverse().find(m=>m.role==='user');
+ const priorAssistant=history.at(-1)?.role==='assistant'?history.at(-1):null;
+ const consumed=q.match(/^ne ho (?:utilizzat[oi e]+|usat[oi e]+|consumat[oi e]+)\s+(\d+(?:[.,]\d+)?\s*(?:g|grammi|kg|etti|ml|litri|l))\s*[.!]?$/i);
+ if(consumed&&last?.payload?.kind==='pantry'&&last.status==='applied'&&last.result?.verified===true&&last.payload.changes?.length===1&&last.payload.changes[0].mode==='add'&&priorAssistant?.actions?.some(a=>a.id===last.id)){
+  const name=last.payload.changes[0].spokenName;if(name)return {kind:'command',command:'Ho utilizzato '+consumed[1]+' di '+name+' dalla dispensa'};
+ }
+ // Recover an unresolved single-item command only from user turns. Stop at a
+ // verified/pending action, topic switch, or unrelated explicit command.
+ const clarification=q.match(/^(?:no[, ]+)?(?:intendo|intendevo)\s+(?:di |del |della |il |la |le |lo |i |gli )?(.+?)\s*[.!?]*$/i);
+ if(clarification&&last?.payload?.kind==='pantry'&&!/\?/.test(question)&&!negatedOperation(question)){
+  const recent=[];for(let i=history.length-1;i>=0&&recent.length<4;i--){const m=history[i];if(m.role==='assistant'&&m.actions?.length)break;if(m.role==='user'){if(/\b(?:ricetta|diario|calorie|kcal|menu|spesa)\b/.test(norm(m.content)))break;recent.push(m.content);}}
+  for(const old of recent){const bare=cleanCommand(old).match(/^ne ho (?:utilizzat[oi e]+|usat[oi e]+|consumat[oi e]+)\s+(\d+(?:[.,]\d+)?\s*(?:g|grammi|kg|etti|ml|litri|l))[.!]?$/i);if(bare)return {kind:'command',command:'Ho utilizzato '+bare[1]+' di '+cleanName(clarification[1])+' dalla dispensa'};
+   const prior=classify(old);if(!prior||prior.kind!=='pantry'||prior.mode!=='add')continue;try{const ops=operations(prior);if(ops.length!==1)break;const qty=ops[0].raw.match(/^(\d+(?:[.,]\d+)?\s*(?:g|grammi|kg|etti|ml|litri|l|pezzi|pz))\s+/i);if(!qty)break;const priorItem=parseItem(ops[0].raw);const name=cleanName(clarification[1]);const state=riceState(priorItem.name);const suffix=state==='pasta-cooked'&&/^pasta (?:normale|comune|bianca|classica)$/.test(norm(name))?' cotta':'';return {kind:'command',command:'Aggiungi alla dispensa '+qty[1]+' di '+name+suffix};}catch{break;}
+  }
+ }
  const direct=classify(question),bareResidual=direct?.kind==='pantry'&&direct.mode==='set'&&splitItems(direct.body).every(x=>/^(?:soltanto\s+|solo\s+)?(?:\d+(?:[.,]\d+)?|zero|uno|una|un|due|tre|quattro|cinque|sei|sette|otto|nove|dieci|mezzo|mezza)\s*(?:g|gramm[io]|kg|chilogramm[io]|ett[io]|ml|millilitr[io]|l|litr[io])[.!?]?$/i.test(x));if(direct&&!bareResidual)return{kind:'command',command:question};
  if(/\b(?:ricetta|diario|calorie|kcal|menu)\b/.test(t))return null;
  const kind=last?.payload?.kind,entities=inventoryEntities(actions,kind);
@@ -137,7 +154,8 @@ function contextualRequest(question,history=[]){
   }
   return{kind:'command',command:'Mi restano '+qty+' di '+targets[0].name};
  }
- if(kind==='pantry'&&/^(?:ora|adesso)\b/i.test(String(question).trim())&&/^\d/.test(q)&&last?.status==='applied'&&last.payload?.changes?.every(c=>c.mode==='add')&&!/\?/.test(question)){return {kind:'command',command:'Aggiungi alla dispensa '+q};}
+ if(kind==='pantry'&&/^(?:ora|adesso)\b/i.test(String(question).trim())&&/^\d/.test(q)&&['applied','pending'].includes(last?.status)&&last.payload?.changes?.every(c=>c.mode==='add')&&!/\?/.test(question)){return {kind:'command',command:'Aggiungi alla dispensa '+q};}
+ if(kind==='pantry'&&/^(?:ora|adesso)\b/i.test(String(question).trim())&&/^\d/.test(q)&&! /\?/.test(question))return {kind:'clarify',message:'Vuoi aggiungere o sottrarre '+q.replace(/[.!?]+$/,'')+' dalla dispensa?'};
  if(add)return{kind:'command',command:'Aggiungi alla '+(kind==='pantry'?'dispensa':'spesa')+' '+add[1]};
  if(subtract)return{kind:'command',command:'Togli dalla '+(kind==='pantry'?'dispensa':'spesa')+' '+subtract[1]};
  return null;

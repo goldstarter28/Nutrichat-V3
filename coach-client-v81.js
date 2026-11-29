@@ -69,6 +69,9 @@ function operationalContext(messages,snapshot,question,scopes={}){
 function stockReply(question,messages,snapshot){
  const q=clean(question).replace(/[^a-z0-9 ]/g,' ').replace(/ +/g,' ').trim();
  const recentInventory=(messages||[]).slice(-8).some(m=>m.role==='assistant'&&(m.actions||[]).some(a=>a.operation==='pantry_command_v86')||m.role==='user'&&/\b(?:dispensa|scorte)\b/.test(clean(m.content)));
+ if(recentInventory&&/^(?:ma |e )?sei sicur[oa] che siano tutt[ei] quell[ei] che ho$/.test(q)){
+  const prior=[...(messages||[])].reverse().find(m=>m.role==='user');if(prior&&/^(?:ma |e )?quant[ei oa]+\b/i.test(clean(prior.content))){const reply=stockReply(prior.content,(messages||[]).slice(0,(messages||[]).indexOf(prior)),snapshot);if(reply)return reply+' Sono le quantità registrate nell’app, non una verifica fisica.';}
+ }
  const correction=recentInventory&&q.match(/^no (?:intendevo|intenedevo|intendo) (?:del|della|delle|il|la|le) (.+)$/);
  const match=q.match(/^(?:ma |e |anche )?(?:quant[ei]|quant[oa]|quanti pezzi di) (.+?) (?:ho|mi restano|mi sono rimast[ei]|sono rimast[ei]|ci sono)(?: (?:in|nella) dispensa)?(?: .*)?$/),follow=/^(?:ma |e )?(?:sono tutt[ei]|anche il riso cotto)(?: (.*))?$/.exec(q);
  let name=match?.[1]||follow?.[1]||correction?.[1];if(!name&&recentInventory&&q==='anche il riso cotto')name='riso cotto';if(!name)return null;
