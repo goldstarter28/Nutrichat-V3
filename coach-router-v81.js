@@ -21,7 +21,7 @@ function candidates(env,{allowExternal=false,task='chat',advanced=false}={}){
   if(task==='semantic'){z('glm-4.7-flash');if(confirmed)g('qwen/qwen3.8-27b');g(primary);cf('@cf/zai-org/glm-4.7-flash');}
   else if(advanced){if(confirmed)g('openai/gpt-oss-120b');g(primary);if(confirmed)g('qwen/qwen3.8-27b');z('glm-4.7-flash');cf('@cf/openai/gpt-oss-120b');}
   else{z('glm-4.7-flash');g(primary);if(confirmed)g('qwen/qwen3.8-27b');cf('@cf/openai/gpt-oss-20b');}
-  if(confirmed)g('openai/gpt-oss-20b');cf('@cf/zai-org/glm-4.7-flash');cf('@cf/openai/gpt-oss-120b');z('glm-4.5-flash');or();
+  if(confirmed){g('openai/gpt-oss-20b');g('openai/gpt-oss-120b');}cf('@cf/zai-org/glm-4.7-flash');cf('@cf/openai/gpt-oss-120b');z('glm-4.5-flash');or();
  }
  const seen=new Set();return out.filter(p=>{const key=p.provider+':'+p.model;if(seen.has(key))return false;seen.add(key);return true;});
 }
