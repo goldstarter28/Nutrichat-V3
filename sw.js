@@ -1,7 +1,7 @@
 
 'use strict';
 
-const CACHE = 'nutritrace-v8-7-1-20261129-adaptive';
+const CACHE = 'nutritrace-v8-7-2-20261129-verified';
 // Replaces nutritrace-v7-20261126-v72; immutable source DB caches are preserved.
 
 const CORE = [
@@ -90,7 +90,7 @@ const VENDOR = [
 ];
 
 
-const APP_ASSET = /\/(?:coach-(?:food-resolver|client|attachments|safety)-v81\.js|coach-v81\.css|vendor\/pdfjs\/[^?#]+|portion-learning-v731\.js|environment-v73\.(?:js|css)|percorso-v73\.css|food-quality-v73\.(?:js|css)|coach-smart-v735\.js|coach-recipe-v737\.js|coach-semantic-v8\.js|coach-markdown\.js|coach-actions-v73\.(?:js|css)|diary-actions-v73\.js|app-actions-v73\.js|demo-data-v73\.js|v73-data-notes\.js|app\.js|food-camera\.js|barcode-scanner\.js|hydration-widget\.js|ingredient-reconstruction\.js|ingredient-auto-audit\.js|meal-(?:config|shortcuts|analytics|analytics-dashboard|diary)\.js|body-weight\.js|weight-calorie-chart\.js|style\.css|aurora-v[45]\.css|aurora-v5-surfaces\.css|goals-wizard-v5\.(?:js|css)|diary-v5\.js|aurora-v5\.js|nutrition-reference-v5\.js|ai-coach-chat\.js|nutrition-intelligence-v61\.js|strategy-v64\.js|metabolism-v70\.js|planner-v72\.js|aurora-components\.js|index\.html|sw\.js|label-import(?:-v3|-ui-state|-ui)?\.js|label-import-ui\.css)$/;
+const APP_ASSET = /\/(?:pantry-v86\.js|coach-(?:food-resolver|client|attachments|safety)-v81\.js|coach-v81\.css|vendor\/pdfjs\/[^?#]+|portion-learning-v731\.js|environment-v73\.(?:js|css)|percorso-v73\.css|food-quality-v73\.(?:js|css)|coach-smart-v735\.js|coach-recipe-v737\.js|coach-semantic-v8\.js|coach-markdown\.js|coach-actions-v73\.(?:js|css)|diary-actions-v73\.js|app-actions-v73\.js|demo-data-v73\.js|v73-data-notes\.js|app\.js|food-camera\.js|barcode-scanner\.js|hydration-widget\.js|ingredient-reconstruction\.js|ingredient-auto-audit\.js|meal-(?:config|shortcuts|analytics|analytics-dashboard|diary)\.js|body-weight\.js|weight-calorie-chart\.js|style\.css|aurora-v[45]\.css|aurora-v5-surfaces\.css|goals-wizard-v5\.(?:js|css)|diary-v5\.js|aurora-v5\.js|nutrition-reference-v5\.js|ai-coach-chat\.js|nutrition-intelligence-v61\.js|strategy-v64\.js|metabolism-v70\.js|planner-v72\.js|aurora-components\.js|index\.html|sw\.js|label-import(?:-v3|-ui-state|-ui)?\.js|label-import-ui\.css)$/;
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE);

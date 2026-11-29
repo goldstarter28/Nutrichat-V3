@@ -1,0 +1,11 @@
+{
+  "name": "nutritrace-regression-runtime",
+  "version": "8.7.2",
+  "private": true,
+  "description": "Dependencies for full React integration tests only; not used by the deployed app.",
+  "dependencies": {
+    "jsdom": "26.1.0",
+    "react": "18.3.1",
+    "react-dom": "18.3.1"
+  }
+}

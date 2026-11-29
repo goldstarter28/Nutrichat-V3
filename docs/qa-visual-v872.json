@@ -1,0 +1,33 @@
+{
+  "schema": 1,
+  "product": "NutriTrace Coach",
+  "release": "8.7.2",
+  "report_kind": "mobile_visual_check",
+  "performed_on": "2026-11-29",
+  "status": "blocked_before_browser_launch",
+  "planned_scope": {
+    "viewport": { "width": 390, "height": 844 },
+    "checks": [
+      "Consumo AI dialog and counters fit within the mobile viewport",
+      "Undo confirmation card and confirmation button are visible without horizontal overflow",
+      "A confirmed undo restores the prior pantry quantity",
+      "No browser console errors or uncaught page errors during these flows"
+    ],
+    "isolation": "Localhost application, synthetic demo data and mocked API responses; external assets routed to local fixtures or empty responses. No real model requests planned."
+  },
+  "observed": {
+    "playwright_available": true,
+    "local_react_fixtures_available": true,
+    "browser_launcher": "/usr/bin/chromium",
+    "browser_exit_code": 127,
+    "blocker": "The installed launcher could not execute /usr/lib/chromium/chromium because that binary was absent.",
+    "page_opened": false,
+    "checks_executed": 0,
+    "screenshots_created": 0
+  },
+  "limits": [
+    "This report is not a visual-test pass. Mobile layout, overflow and browser console behavior were not verified.",
+    "No additional browser or dependency was installed. Application source files were not changed for this attempted check.",
+    "Separate DOM and Node reports describe their own executed checks and do not substitute for a browser-rendered mobile-layout check."
+  ]
+}

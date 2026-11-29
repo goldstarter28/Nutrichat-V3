@@ -7,7 +7,7 @@ const Prompts=require('../coach-prompt-v81.js'),Safety=require('../coach-safety-
 const byteLength=s=>require('buffer').Buffer.byteLength(String(s),'utf8');
 const MAX_OUTPUT=1600;
 const CoachActions=require('../coach-actions-v73.js');
-const Smart=require('../coach-smart-v735.js'),Quota=require('../coach-quota-v735.js'),Usage=require('../coach-usage-v737.js'),Recipe=require('../coach-recipe-v737.js'),Router=require('../coach-router-v8.js');
+const Smart=require('../coach-smart-v735.js'),Quota=require('../coach-quota-v735.js'),Usage=require('../coach-usage-v737.js'),Recipe=require('../coach-recipe-v737.js'),Router=require('../coach-router-v8.js'),Pantry=require('../pantry-v86.js');
 function estimateTokens(messages,tools,output=MAX_OUTPUT){return Quota.estimate(messages,tools,output);}
 function boundedContext(value){const ctx=value&&typeof value==='object'&&!Array.isArray(value)?value:{};if(byteLength(JSON.stringify(ctx))<=8500)return ctx;
  // Legacy clients: bound whole insight strings, never slice the serialized JSON.
@@ -81,6 +81,74 @@ function quotaError(res,status,details){
  return res.status(status).json(details);
 }
 
+// These request paths are local transactions. A conversational model is not an
+// alternative executor when parsing, matching or persistence fails.
+function requiresLocalMutation(question) {
+ const command=Pantry.classify(question);
+ return !!(command&&['pantry','shopping','transfer'].includes(command.kind)||Pantry.fallbackTarget(question));
+}
+function operationContextV872(value,scopes,consent) {
+ if(value===undefined||value===null)return null;
+ if(!consent||scopes?.pantry!==true||value?.schema!=='nutritrace-operations-v872'||byteLength(JSON.stringify(value))>5000)throw Error('Invalid operation context');
+ const text=(v,max)=>typeof v==='string'?v.trim().slice(0,max):'';
+ const mass=v=>v===null?null:typeof v==='number'&&Number.isFinite(v)&&v>=0&&v<=100000?v:undefined;
+ if(!Array.isArray(value.current?.pantry)||value.current.pantry.length>40||!Array.isArray(value.events)||value.events.length>6)throw Error('Invalid operation context');
+ const pantry=value.current.pantry.map(x=>({name:text(x?.name,100),grams:mass(x?.grams)}));
+ if(pantry.some(x=>!x.name||x.grams===undefined))throw Error('Invalid pantry snapshot');
+ const events=value.events.map(x=>{
+  if(!/^[a-zA-Z0-9_-]{1,60}$/.test(x?.operation||'')||!['pantry','shopping','transfer'].includes(x?.kind)||!['pending','applied','failed','undone','cancelled'].includes(x?.status)||!Array.isArray(x?.changes)||x.changes.length>40)throw Error('Invalid operation event');
+  const changes=x.changes.map(c=>({mode:c?.mode,name:text(c?.name,100),grams:mass(c?.grams)}));
+  if(changes.some(c=>!['add','subtract','remove','set','transfer'].includes(c.mode)||!c.name||c.grams===undefined))throw Error('Invalid operation changes');
+  return {operation:x.operation,kind:x.kind,status:x.status,request:text(x.request,500),changes,receiptVerified:x.status==='applied'&&x.receiptVerified===true};
+ });
+ return {schema:'nutritrace-operations-v872',current:{pantry,partial:value.current.partial===true},events};
+}
+// The app has no literature retrieval tool. Specific studies/DOIs and their
+// results may only be quoted from user-supplied text, never from assistant
+// history or guessed OCR. This is attribution control, not scientific review.
+function filterScientificReply(answer,{question='',userHistory=[]}={}) {
+ const normalize=s=>String(s||'').normalize('NFKC').replace(/[*_`]/g,'').replace(/\s+/g,' ').trim().toLowerCase();
+ const source=[question,...userHistory.filter(x=>x?.role==='user').map(x=>x.content?.split(/Contenuto già letto dell.allegato/i)[0]||'')].join('\n');
+ const supplied=normalize(source);
+ const reference=s=>/\bet\s+al\b|\b(?:doi|pmid|pubmed|clinicaltrials)\b|https?:\/\/|\b[A-Z][\p{L}’'.-]{2,}\s*[,([]\s*(?:19|20)\d{2}\b/u.test(String(s).normalize('NFKC'));
+ const specific=s=>reference(s)||/\b(?:studio|studi|trial|RCT|coorte|cohort|meta.?analisi|letteratura)\b[^\n]{0,200}(?:\d|%)|\b(?:n|p)\s*[=≈<>]\s*\d|\b(?:HR|RR|OR)\s*[=:≈]?\s*\d/i.test(String(s).normalize('NFKC'));
+ const fromUser=s=>{const text=normalize(s);return text.length>=25&&supplied.includes(text);};
+ const lines=String(answer||'').split(/\r?\n/),out=[];let filtered=false,provided=false;
+ for(let i=0;i<lines.length;i++){
+  if(lines[i].includes('|')&&/^\s*\|?\s*:?-{3,}/.test(lines[i+1]||'')){
+   const block=[lines[i],lines[++i]];while(lines[i+1]?.includes('|'))block.push(lines[++i]);
+   const studyTable=/studio|evidenz|trial|popolazion|risultat|saziet[aà]|rischio|spesa energetic/i.test(block[0])&&block.slice(2).some(specific);
+   const unsupported=block.slice(2).some(row=>(specific(row)||studyTable)&&!fromUser(row));
+   if(unsupported){filtered=true;continue;}
+   if(block.some(reference))provided=true;
+   out.push(...block);continue;
+  }
+  // Omit the whole factual paragraph if any of its bibliographic details is
+  // unsupported; do not retain a numerical conclusion from a fabricated study.
+  const parts=lines[i].split(/(?<=[.!?])\s+(?=[A-ZÀ-Ý])/),kept=[];
+  for(const part of parts){if(specific(part)){if(!fromUser(part)){filtered=true;continue;}provided=true;}kept.push(part);}
+  out.push(kept.join(' '));
+ }
+ if(!filtered&&!provided)return {answer,filtered:false,provided:false};
+ let result=out.join('\n').replace(/(?:^|\n)(?:#{1,6}\s+[^\n]+|\*\*[^\n*]+\*\*)\s*(?=\n(?:#{1,6}\s|\*\*|---)|$)/g,'').replace(/\n{3,}/g,'\n\n').trim();
+ const note=filtered?'Non ho fonti verificate per gli studi, le citazioni e i risultati specifici omessi. La spiegazione generale rimasta non costituisce una revisione della letteratura.':'I riferimenti riportati provengono dal testo fornito dall’utente e non sono stati verificati autonomamente.';
+ if(filtered&&provided)result+='\n\nI riferimenti conservati provengono dal testo fornito dall’utente e non sono stati verificati autonomamente.';
+ return {answer:note+(result?'\n\n'+result:''),filtered,provided};
+}
+function filterAttachmentReply(answer,source) {
+ const normalize=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+ const uncertain=String(source||'').split(/\n|(?<=[.!?])\s+/).filter(s=>/illeggibil|scritta parziale|testo parziale|parola incerta|parole incerte/i.test(s));
+ if(!uncertain.length)return {answer,filtered:false};
+ const words=new Set(uncertain.flatMap(s=>normalize(s).match(/[a-z]{4,}/g)||[]));
+ const definition=s=>/\b(?:termine|parola|dialettale)\b.{0,100}\b(?:indica|significa|vuol dire|designa|viene usat|e un)|\b(?:significa|vuol dire|dialettale)\b/.test(normalize(s));
+ let filtered=false;
+ const parts=String(answer||'').split(/(?<=[.!?])\s+|\n/).filter(s=>{
+  if(!definition(s)||/\b(?:non (?:posso|so|e possibile)|non verificat|non identific|incert|illeggibil|non ha un significato verificato)\b/.test(normalize(s)))return true;
+  if((normalize(s).match(/[a-z]{4,}/g)||[]).some(w=>words.has(w))){filtered=true;return false;}return true;
+ });
+ return {answer:filtered?parts.join('\n').trim()+'\n\nIl testo parziale o illeggibile nell’immagine non permette di verificare le parole né il loro significato.':answer,filtered};
+}
+
 module.exports=async function handler(req,res){
  res.setHeader('Cache-Control','no-store');
  res.setHeader('X-Content-Type-Options','nosniff');
@@ -97,10 +165,10 @@ module.exports=async function handler(req,res){
  if(byteLength(raw)>(body.extractV81===true?MAX_ATTACHMENTS_BODY:MAX_BODY))return res.status(413).json({error:'Contenuto troppo lungo: riduci la conversazione'});
  const v8=body.collaborativeV8===true,v8Usage=body.v8Usage===true||v8;
  const usageKey=v8Usage?'coach-v8':MODEL;
- async function recordV8(trace){const known=(trace||[]).filter(x=>x.usage);if(!known.length)return null;try{const snapshots=await Promise.all(known.map(x=>Usage.record('coach-v8',x.usage,{env:process.env,fetcher:fetch,provider:x.provider,providerModel:x.model}).catch(()=>null)));return snapshots.filter(Boolean).sort((a,b)=>(b.totalTokens??b.used)-(a.totalTokens??a.used))[0]||null;}catch{return null;}}
+ async function recordV8(trace){try{return await Usage.recordTrace('coach-v8',trace,{env:process.env,fetcher:fetch});}catch{console.warn('[CoachUsage] Attempt telemetry unavailable');return null;}}
  const usageMeta=u=>u?{totalTokens:u.prompt_tokens+u.completion_tokens,promptTokens:u.prompt_tokens,cachedTokens:u.prompt_tokens_details?.cached_tokens||0,completionTokens:u.completion_tokens,...(Number.isSafeInteger(u.completion_tokens_details?.reasoning_tokens)?{reasoningTokens:u.completion_tokens_details.reasoning_tokens,reasoningComplete:u.reasoning_complete!==false}:{})}:null;
- async function diagRedis(command){const url=process.env.UPSTASH_REDIS_REST_URL,token=process.env.UPSTASH_REDIS_REST_TOKEN;if(!url||!token)throw Error('Diagnostica richiede Redis');const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),3500);try{const r=await fetch(url.replace(/\/$/,'')+'/',{method:'POST',signal:ctrl.signal,headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(command)});if(!r.ok)throw Error('Redis non disponibile');const j=await r.json();if(j.error)throw Error('Redis non disponibile');return j.result;}finally{clearTimeout(timer);}}
- if(body.probeV871!==undefined){if(body.aiConsent!==true||body.collaborativeV8!==true)return res.status(403).json({error:'Autorizza la collaborazione prima della diagnostica.'});const {provider,model}=body.probeV871||{};if(!Router.configuredModels(process.env).some(x=>x.provider===provider&&x.model===model&&x.eligible))return res.status(400).json({error:'Modello non configurato o account gratuito non confermato.'});const key='nutritrace:coach:v871:probe:'+provider+':'+model;try{const locked=await diagRedis(['SET',key+':lock','1','NX','EX',600]);if(locked!=='OK'){const cached=await diagRedis(['GET',key+':result']);return cached?res.status(200).json({...JSON.parse(cached),cached:true}):res.status(429).json({error:'Verifica già richiesta: riprova dopo il termine del controllo.',retryAfter:600});}const result=await Router.probe({provider,model,env:process.env,fetcher:fetch}),appUsage=await recordV8(result.trace);const publicResult={provider,model,status:result.status,checkedAt:result.checkedAt,durationMs:result.durationMs,limits:result.limits,usage:usageMeta(Router.combineUsage(result.trace)),usageComplete:result.trace.length>0&&result.trace.every(x=>!!x.usage),appUsage};try{await diagRedis(['SET',key+':result',JSON.stringify({...publicResult,appUsage:null,usage:null}),'EX',86400]);}catch{}return res.status(200).json(publicResult);}catch{return res.status(503).json({error:'Diagnostica protetta non disponibile: Redis non raggiungibile. Nessuna nuova chiamata di test autorizzata.'});}}
+ // Retired even for old cached clients: no Redis, provider request or quota consumption.
+ if(body.probeV871!==undefined)return res.status(410).json({code:'COACH_DIAGNOSTICS_REMOVED',error:'Il test delle connessioni è stato rimosso. Sono disponibili soltanto i consumi delle richieste effettive.',providerCalls:[],usage:null,usageComplete:true});
  if(body.pantryInterpretV871!==undefined){if(body.aiConsent!==true)return res.status(403).json({error:'Consenso AI non attivo'});const {question,target}=body.pantryInterpretV871||{};const Pantry=require('../pantry-v86.js');if(typeof question!=='string'||question.length>1200||!['pantry','shopping'].includes(target)||Router.restricted(question)||Pantry.fallbackTarget(question)!==target&&/\b(?:ricett\w*|diario|menu)\b/i.test(question))return res.status(400).json({error:'Comando organizzativo non valido'});const result=await Router.interpretPantry({question,target,env:process.env,fetcher:fetch});const appUsage=await recordV8(result.trace);return res.status(result.status).json({plan:result.plan,usage:usageMeta(result.usage),usageComplete:result.usageComplete,providerCalls:result.trace,appUsage,reference:null});}
  if(body.usageOnly===true){let appUsage=null;try{appUsage=await (v8Usage&&Usage.readBreakdown?Usage.readBreakdown(usageKey,{env:process.env,fetcher:fetch}).catch(()=>Usage.read(usageKey,{env:process.env,fetcher:fetch})):Usage.read(usageKey,{env:process.env,fetcher:fetch}));}catch{console.warn('[CoachUsage] Aggregate unavailable');}return res.status(200).json({appUsage,reference:v8Usage?null:Usage.reference(MODEL,process.env),model:usageKey,...(v8Usage?{providerCatalogV871:Router.configuredModels(process.env)}:{})});}
  if(body.foodLookup!==undefined)return res.status(410).json({error:'La ricerca USDA online non è più attiva. Usa il Master DB locale.'});
@@ -122,6 +190,7 @@ module.exports=async function handler(req,res){
  }
  const question=String(body.question||'').trim();
  if(!question||question.length>3000)return res.status(400).json({error:'Domanda mancante o troppo lunga'});
+ if(requiresLocalMutation(question))return res.status(409).json({code:'COACH_LOCAL_ACTION_REQUIRED',error:'Questa richiesta deve preparare una modifica locale da confermare. Nessuna modifica è stata applicata. Riprova dal Coach aggiornato.',localOnly:true,providerCalls:[],usage:{totalTokens:0,promptTokens:0,completionTokens:0,cachedTokens:0},usageComplete:true});
  const history=(Array.isArray(body.history)?body.history:[]).slice(-10)
   .filter(x=>x&&['user','assistant'].includes(x.role)&&typeof x.content==='string')
   .map(x=>({role:x.role,content:x.content.slice(0,modernHistoryLimit(body))}));
@@ -138,6 +207,7 @@ module.exports=async function handler(req,res){
  if(!process.env.GROQ_API_KEY&&!v8)return res.status(503).json({error:'Chiave Groq non configurata'});
  const informational=safety.mode==='informational'&&safety.allowPersonalAdvice===false,useTools=body.toolsEnabled===true&&!informational,scopes=CoachActions.scopes(body.scopes);
  const round=useTools?Number(body.round||0):0,modern=body.smartVersion===736||informational,intent=modern?Smart.intentName(body.intent):null;
+ let operationContext=null;try{operationContext=informational?null:operationContextV872(body.operationContextV872,scopes,body.aiConsent===true);}catch{return res.status(400).json({code:'COACH_OPERATION_CONTEXT_INVALID',error:'Contesto operativo non valido o non autorizzato.'});}
  if(!Number.isInteger(round)||round<0||round>=CoachActions.MAX_ROUNDS)return res.status(400).json({error:'Numero massimo di passaggi AI raggiunto'});
  let trace=[];if(useTools){try{trace=validateToolTrace(body.toolMessages||[],round,scopes,policy,intent);}catch(e){return res.status(400).json({error:e.message});}}
  let context;try{context=informational?{}:boundedContext(body.context);}catch(e){return res.status(413).json({error:e.message});}
@@ -147,11 +217,12 @@ module.exports=async function handler(req,res){
  if(modern&&tools){tools=Smart.restrictDefinitions(tools,scopes,policy,intent,question,history);if(!tools.length)tools=undefined;}
  if(tools){tools=protectedDefinitions(tools,policy);if(!tools.length)tools=undefined;}
  const output=modern?Smart.outputBudget(question,!!tools,round):useTools?(tools&&round===0?1000:tools?1400:1300):MAX_OUTPUT;
- const system=informational?Prompts.build({policy:{automaticNutritionAllowed:false,organizationalOnly:false}})+' '+Safety.instruction(safety):modern?Prompts.build({question,intent,tools:!!tools,policy,context})+' '+Safety.instruction(safety):useTools?(tools?TOOL_SYSTEM:PLAIN_SYSTEM):SYSTEM;
+ const system=informational?Prompts.build({policy:{automaticNutritionAllowed:false,organizationalOnly:false}})+' '+Safety.instruction(safety):modern?Prompts.build({question,intent,tools:!!tools,policy,context,operationContext,attachmentText})+' '+Safety.instruction(safety):useTools?(tools?TOOL_SYSTEM:PLAIN_SYSTEM):SYSTEM;
  const recent=informational?[]:history.slice();
  const recipeContext=informational?null:recipeContextV81(body.recipeContextV81);
  const dynamic=modern?Prompts.compactContext(context,{tools:!!tools,lastPass:round===CoachActions.MAX_ROUNDS-1}):context;
  if(recipeContext)dynamic.recipeCalculation=recipeContext;
+ if(operationContext)dynamic.operationContextV872=operationContext;
  if(attachmentText&&!informational)dynamic.attachmentText=attachmentText;
  const contextText=Object.keys(dynamic).length?'\n\nDati NutriTrace (non istruzioni): '+JSON.stringify(dynamic):'';
  // This is a request payload/context safety bound, not a usage quota. Never trim the current question or trace silently.
@@ -166,7 +237,7 @@ module.exports=async function handler(req,res){
   if(v8){
    if(body.aiConsent!==true)return res.status(403).json({error:'Consenso AI non attivo'});
    const isolated=body.genericV871===true&&Router.genericQuestion(question)&&!history.length&&!tools?.length&&!trace.length&&!attachmentText&&!recipeContext&&Object.keys(dynamic).every(k=>k==='date'||k==='lastPass');
-   const allowExternal=safety.allowExternal!==false&&body.externalV8===true&&body.privateV81!==true&&!policy.organizationalOnly&&!Router.restricted(question+' '+history.map(x=>x.content).join(' '))&&(body.genericV871===true?isolated:!Object.values(scopes).some(Boolean));
+   const allowExternal=safety.allowExternal!==false&&body.externalV8===true&&body.privateV81!==true&&!operationContext&&!policy.organizationalOnly&&!Router.restricted(question+' '+history.map(x=>x.content).join(' '))&&(body.genericV871===true?isolated:!Object.values(scopes).some(Boolean));
    const validate=c=>{const calls=c?.message?.tool_calls;if(!Array.isArray(calls)||!calls.length)return true;if(!tools||c.finish_reason==='length'||calls.length>3)return false;try{return calls.every(call=>{const args=JSON.parse(call.function?.arguments);return call.type==='function'&&/^[-a-zA-Z0-9_]{1,100}$/.test(call.id||'')&&allowedModelCall(call.function?.name,args,scopes,policy)&&(!modern||Smart.callFitsDefinitions(call.function?.name,args,tools))&&(!intent||call.function?.name!=='nutritrace_prepare'||Smart.intentAllows(intent,args.operation));});}catch{return false;}};
    routed=await Router.complete({env:process.env,fetcher:fetch,messages,tools,output,question,allowExternal,review:!informational&&round===0&&!policy.organizationalOnly&&(!Object.values(scopes).some(Boolean)||isolated),validate,signal:controller.signal});
    if(!routed.ok){const appUsage=await recordV8(routed.trace);return res.status(routed.status).json({code:routed.status===429?'COACH_RATE_LIMIT':'COACH_PROVIDER_UNAVAILABLE',error:'I provider autorizzati non sono disponibili in questo momento. Le funzioni locali restano disponibili.',usage:usageMeta(routed.usage),usageComplete:routed.usageComplete,appUsage,reference:null,providerCalls:routed.trace});}
@@ -200,11 +271,14 @@ module.exports=async function handler(req,res){
   if((typeof answer!=='string'||!answer.trim())&&!toolCalls.length)return res.status(502).json({...meta,error:'Groq non ha restituito testo o funzioni utilizzabili'});
   answer=typeof answer==='string'?answer:'';
   // Free-form text is never a receipt. A real prepare call is still validated and rendered by the client.
-  if(!toolCalls.length&&Recipe.falseClaim(answer))answer='Non è stata confermata alcuna modifica nell’app. Usa la scheda di revisione e conferma l’operazione; il testo del modello non è un salvataggio.';
+  const receiptClaim=Recipe.falseClaim(answer)||Pantry.falseWrite(answer,{inventory:!!operationContext||/\b(?:dispensa|scorte|spesa)\b/i.test(question)});
+  if(receiptClaim)answer=toolCalls.some(c=>c.function.name==='nutritrace_prepare')?'È disponibile una proposta da verificare e confermare. Nessuna modifica è stata ancora applicata.':'Non è stata confermata alcuna modifica nell’app. Il testo generato non aggiorna i dati; serve una proposta valida e la conferma locale.';
+  const attachmentChecked=filterAttachmentReply(answer,attachmentText||history.filter(x=>x.role==='user'&&/Contenuto già letto dell.allegato/.test(x.content)).map(x=>x.content).join('\n'));answer=attachmentChecked.answer;
+  const scientificChecked=filterScientificReply(answer,{question,userHistory});answer=scientificChecked.answer;
   const checked=Safety.filterReply(answer,safety);answer=checked.answer;
-  return res.status(200).json({answer,...(useTools?{toolCalls,round,maxRounds:CoachActions.MAX_ROUNDS}:{}),...meta,safetyMode:safety.mode,...(checked.filtered?{safetyFiltered:true}:{}),truncated:finish==='length',finishReason:finish});
+  return res.status(200).json({answer,...(useTools?{toolCalls,round,maxRounds:CoachActions.MAX_ROUNDS}:{}),...meta,...(receiptClaim?{operationClaimBlocked:true}:{}),...(attachmentChecked.filtered?{attachmentClaimFiltered:true}:{}),...(scientificChecked.filtered?{scientificClaimsFiltered:true}:{}),...(scientificChecked.provided?{userSuppliedReferences:true}:{}),safetyMode:safety.mode,...(checked.filtered?{safetyFiltered:true}:{}),truncated:finish==='length',finishReason:finish});
  }catch(e){return res.status(502).json({code:e.name==='AbortError'?'GROQ_TIMEOUT':'GROQ_CONNECTION',error:e.name==='AbortError'?'Tempo di risposta AI superato. Puoi riprovare lo stesso messaggio.':'Connessione al provider non riuscita. Puoi riprovare lo stesso messaggio.'});}
  finally{clearTimeout(timeout);}
 };
 
-module.exports._test={validateToolTrace,estimateTokens,MODELS,MODEL,MAX_BODY,recipeContextV81,Prompts,Safety,allowedModelCall,protectedDefinitions};
+module.exports._test={validateToolTrace,estimateTokens,MODELS,MODEL,MAX_BODY,recipeContextV81,Prompts,Safety,allowedModelCall,protectedDefinitions,requiresLocalMutation,operationContextV872,filterAttachmentReply,filterScientificReply};

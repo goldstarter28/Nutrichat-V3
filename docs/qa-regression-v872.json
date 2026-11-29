@@ -1,0 +1,140 @@
+{
+  "schema": 1,
+  "version": "8.7.2",
+  "base_commit": "05e4a12abd79d5f6458bb9ac79fc530b71aa2516",
+  "generated_at": "2026-11-29T19:49:37.784939+00:00",
+  "status": "PASS",
+  "runtime": {
+    "node": "v24.22.3",
+    "react": "18.3.1",
+    "jsdom": "26.1.0"
+  },
+  "node_suite": {
+    "command": "node --test tests/*.test.js",
+    "status": "PASS",
+    "tests": 769,
+    "pass": 769,
+    "fail": 0,
+    "skipped": 0,
+    "cancelled": 0,
+    "todo": 0
+  },
+  "syntax": {
+    "status": "PASS",
+    "scope": "All root JavaScript and api/*.js; final ai-coach-chat.js checked again after its last change."
+  },
+  "react_export_replay": {
+    "status": "PASS",
+    "checks": [
+      {
+        "name": "Export replay: add, subtract, remove, set and read through actual confirmations, with no AI calls",
+        "status": "PASS"
+      },
+      {
+        "name": "Context correction changes the mentioned flour, keeps milk and never needs cloud consent",
+        "status": "PASS"
+      },
+      {
+        "name": "Conversational undo waits for its own confirmation and marks the original action undone",
+        "status": "PASS"
+      },
+      {
+        "name": "Legacy applied history is audited against current storage, then the final contextual correction really saves",
+        "status": "PASS"
+      },
+      {
+        "name": "Real DB rice excludes cooked archive entries; contextual apples and bananas keep count and signs",
+        "status": "PASS"
+      },
+      {
+        "name": "Real DB partial purchases preserve aliases, missing amounts and idempotence",
+        "status": "PASS"
+      },
+      {
+        "name": "Failed storage writes leave pantry unchanged and cannot display applied success",
+        "status": "PASS"
+      },
+      {
+        "name": "Text-only AI success claim is blocked without a mutation receipt",
+        "status": "PASS"
+      },
+      {
+        "name": "A revised recipe table is preserved and verified without being mistaken for a pantry receipt",
+        "status": "PASS"
+      },
+      {
+        "name": "Backend rejection and unknown connection outcomes are not reported as verified AI deliveries",
+        "status": "PASS"
+      },
+      {
+        "name": "Usage dialog keeps accounting and removes every paid-token connection probe",
+        "status": "PASS"
+      }
+    ],
+    "uncaught_errors": 0,
+    "warnings": 0,
+    "data": "Bundled production food database, synthetic local state; real React events, adapter and persistence."
+  },
+  "react_existing_features": {
+    "status": "PASS",
+    "checks": [
+      {
+        "name": "Coach mounts, plus and microphone coexist; standalone greeting uses zero AI calls",
+        "status": "PASS"
+      },
+      {
+        "name": "Exact incident recipe: only unresolved fields sent; edible mass and both verified cards preserved",
+        "status": "PASS"
+      },
+      {
+        "name": "Usage popup reports input/output and per-provider trace without a fictitious unified quota",
+        "status": "PASS"
+      },
+      {
+        "name": "Text file extraction and direct transcription remain local and spend zero AI tokens",
+        "status": "PASS"
+      },
+      {
+        "name": "Photo is read once; follow-up reuses text and stores no image bytes in chat/export state",
+        "status": "PASS"
+      },
+      {
+        "name": "Prior local diabetes declaration survives prompt pruning, blocks advice and allows information",
+        "status": "PASS"
+      },
+      {
+        "name": "All operations leave the existing user nutrition data unchanged",
+        "status": "PASS"
+      }
+    ],
+    "uncaught_errors": 0,
+    "warnings": 0,
+    "data": "Existing recipe/photo/consent regression with simulated image decode and provider responses."
+  },
+  "prior_export_comparison": {
+    "previous_messages": 24,
+    "latest_messages": 28,
+    "previous_message_ids_and_contents_fully_included_in_latest": true
+  },
+  "external_provider_calls_during_tests": 0,
+  "source_sha256": {
+    "ai-coach-chat.js": "a3fd459520348c9f207df353cb15d9b3654067ded867bd519b9bed7ab357e5f0",
+    "api/coach-chat.js": "2423942e9bc3d6bb287282af5a5754abdf1eb24f3cb0e8c32a52c4f0b1152b43",
+    "app-actions-v73.js": "aa6caee214e4175a22bd02f919ace749fd21eb1ed1cfc501b38b9cd74f0cf43c",
+    "coach-actions-v73.js": "f2af438f8318834fa6f70070a6e823a0a998a616a3e9662b596a97b6da64c5e4",
+    "coach-client-v81.js": "67e66cbdd8964d2136b60f79759e5a13571e1f33e62d4124bd1ec32c543acb20",
+    "coach-prompt-v81.js": "d5b791b2b608f5230c37b7b72bb2db04bd2f24774362c32cf98b252dc9e9a1fe",
+    "coach-router-v81.js": "612697601ab0280390973bb5cac41ddab313f179873c2e1d8ac6bad2463f7972",
+    "coach-usage-v737.js": "5cf282850a006e687b66005425120d67579a31aed09eedfe0a14710091f98bfe",
+    "pantry-v86.js": "86e9a961490833c9ad49c444f06d1d5f1cad8006cb23068d00d00986aaf80e86",
+    "sw.js": "fe25ae17f38614a73bb0c6b14a525ded92c8c0fac6703e42b296d2dc2b91c17d"
+  },
+  "limits": [
+    "Provider calls are simulated. Actual account quotas, model availability and remote configuration were not tested.",
+    "Redis EVAL request/response is simulated and code-reviewed; no real Redis interpreter is installed.",
+    "Real-browser mobile layout could not be tested because the Chromium binary is missing; see qa-visual-v872.json.",
+    "Real device camera and the complete PWA upgrade lifecycle were not exercised.",
+    "Installer controls for the intermediate snapshot are separate in qa-install-v872.json.",
+    "Automated tests cover reproduced cases and regressions; they are not a guarantee of zero defects or universal factual correctness of generated text."
+  ]
+}

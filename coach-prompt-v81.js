@@ -10,8 +10,10 @@ function recipeRequest(question,intent=''){
  return /recipe/i.test(intent)||/\b(?:ricett\w*|ingredient\w*|porzion\w*|dolc\w*|tort\w*|impast\w*|cottura|calorie per|kcal per)\b/i.test(q)||(q.match(/\b\d+(?:[.,]\d+)?\s*(?:g|gr|kg|ml|cucchiaini?|cucchiai?)\b/gi)||[]).length>=2;
 }
 function greeting(question){return /^(?:ciao|salve|buon(?:giorno|asera|a sera|a giornata)|ehi|hey|grazie(?: mille)?|ok(?:ay)?|va bene)[!.,\s]*$/i.test(String(question||'').trim());}
-function build({question='',intent='',tools=false,policy={},context={}}={}){
+function build({question='',intent='',tools=false,policy={},context={},operationContext=null,attachmentText=''}={}){
  let system=BASE;
+ if(operationContext)system+=' Cronologia operativa: current è lo stato letto; events sono richieste e risultati distinti. pending non è applicato. Solo applied con receiptVerified è una conferma. Non attribuire all’utente frasi o consumi dedotti dallo stato; non inventare eventi mancanti.';
+ if(attachmentText)system+=' Foto/OCR: conserva ogni incertezza della lettura. Testo illeggibile o parziale non identifica parole né significati dialettali. Non ricostruire ingredienti nascosti; usa solo osservazioni visibili e quantità dichiarate. Non trasformare ipotesi in fatti.';
  if(policy.organizationalOnly===true)system+=' Profilo protetto: solo organizzazione nell’app; niente piano o raccomandazioni nutrizionali personali.';
  else if(policy.automaticNutritionAllowed!==true)system+=' Nessun piano quantitativo personale; sono possibili informazioni generali e calcoli su ricette.';
  if(recipeRequest(question,intent))system+=RECIPE;
