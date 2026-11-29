@@ -1331,8 +1331,8 @@ useEffect(()=>{
 },[darkMode]);
     const [archiveFilter,setArchiveFilter]=useState('all'),[archiveQuery,setArchiveQuery]=useState(''),[dailyEdit,setDailyEdit]=useState(false);
     const [tab,setTab]=useState('oggi'), [foodDraft,setFoodDraft]=useState(null), [grams,setGrams]=useState(''), [loaded,setLoaded]=useState(false);
-    useEffect(()=>{if(!loaded||profile.gamificationV64===false)return;const fresh=S64.syncBadges({profile,logs,recipes:savedRecipes,goals,foods,favorites:mealFavorites,qualityState});if(fresh.length)setAchievementNotice(fresh.length===1?'Hai sbloccato un nuovo traguardo! '+fresh[0].name:'Hai sbloccato '+fresh.length+' nuovi traguardi!');},[loaded,profile,logs,savedRecipes,goals,foods,mealFavorites,qualityState,tab]);
-    useEffect(()=>{if(!loaded||profile.gamificationV64===false||!['peso','coach'].includes(tab))return;const timer=setInterval(()=>{const fresh=S64.syncBadges({profile,logs,recipes:savedRecipes,goals,foods,favorites:mealFavorites,qualityState});if(fresh.length)setAchievementNotice(fresh.length===1?'Hai sbloccato un nuovo traguardo! '+fresh[0].name:'Hai sbloccato '+fresh.length+' nuovi traguardi!');},1500);return()=>clearInterval(timer);},[loaded,tab,profile,logs,savedRecipes,goals,foods,mealFavorites,qualityState]);
+    useEffect(()=>{if(!loaded||profile.gamificationV64===false)return;const fresh=S64.syncBadges({profile,logs,recipes:savedRecipes,goals,foods,favorites:mealFavorites,qualityState});if(fresh.length)setAchievementNotice(fresh.length===1?(fresh[0].visibility==='secret'?'Hai scoperto un traguardo segreto! ':'Hai sbloccato un nuovo traguardo! ')+fresh[0].name:'Hai sbloccato '+fresh.length+' nuovi traguardi!');},[loaded,profile,logs,savedRecipes,goals,foods,mealFavorites,qualityState,tab]);
+    useEffect(()=>{if(!loaded||profile.gamificationV64===false||!['peso','coach'].includes(tab))return;const timer=setInterval(()=>{const fresh=S64.syncBadges({profile,logs,recipes:savedRecipes,goals,foods,favorites:mealFavorites,qualityState});if(fresh.length)setAchievementNotice(fresh.length===1?(fresh[0].visibility==='secret'?'Hai scoperto un traguardo segreto! ':'Hai sbloccato un nuovo traguardo! ')+fresh[0].name:'Hai sbloccato '+fresh.length+' nuovi traguardi!');},1500);return()=>clearInterval(timer);},[loaded,tab,profile,logs,savedRecipes,goals,foods,mealFavorites,qualityState]);
   useEffect(() => {
   if (!loaded) return;
 
@@ -1724,7 +1724,7 @@ const draftNdRows=draftCatalogRows.filter(
   }
   function toggleRecipePin(id){if(mutationLock.current)return;const next=liveData.current.recipes.map(r=>r.id===id?{...r,pinned:!r.pinned}:r);try{(globalThis.NutriTraceEnvironment?.storage || globalThis.localStorage).setItem('nutritrace_recipes_v5',JSON.stringify(next));liveData.current={...liveData.current,recipes:next};setSavedRecipes(next);}catch(e){window.alert('Pin non salvato.');}}
   function removeSavedRecipe(id){
-    if(typeof P72!=='undefined'&&P72&&typeof profile!=='undefined'&&P72.normalize(profile.plannerV72).plans.some(r=>r.kind==='recipe'&&r.ref===id&&r.date>=deviceToday)){window.alert('Ricetta presente nel menu futuro: rimuovila prima dalla pianificazione.');return;}
+    // V8.6: legacy Menu references are archived and no longer block explicit recipe removal.
     if(!window.confirm('Rimuovere questa ricetta salvata? Le registrazioni già nel diario restano.'))return;
     const next=savedRecipes.filter(r=>r.id!==id);try{(globalThis.NutriTraceEnvironment?.storage || globalThis.localStorage).setItem('nutritrace_recipes_v5',JSON.stringify(next));setSavedRecipes(next);}catch{setRecipeMsg('Ricette non salvate: spazio insufficiente.');}
   }

@@ -62,3 +62,6 @@
 .coach-v85-save-blockers{border:1px solid var(--line);border-radius:10px;padding:12px;line-height:1.45;font-size:.95rem;color:var(--ink);background:var(--card)}.coach-v85-save-blockers ul,.coach-v85-nutrient-provenance ul{padding-left:20px;margin:6px 0}.coach-v85-save-blockers li,.coach-v85-nutrient-provenance li{margin:4px 0;overflow-wrap:anywhere}.coach-v85-nutrient-provenance{font-size:.9rem;line-height:1.4}
 
 .coach-v85-ingredient-blocked{border-left:3px solid #b27b32;padding-left:9px}.coach-v85-save-blockers .coach-btn{margin-top:5px;min-height:44px}
+
+/* V8.6: mysterious badges reveal only a hint on demand. */
+.v86-mystery .v86-hint{display:flex;align-items:center;justify-content:center;width:100%;min-height:44px;background:transparent;border:0;padding:0;color:inherit;cursor:pointer}.v86-mystery .v86-hint:focus-visible{outline:2px solid currentColor;outline-offset:3px}.v86-mystery .v86-hint .v641-badge-art{max-width:100%;height:auto}.v86-mystery small{overflow-wrap:anywhere}.v641-achievement-toast{animation:v86-achievement-in .38s ease-out}@keyframes v86-achievement-in{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}@media(prefers-reduced-motion:reduce){.v641-achievement-toast{animation:none}}

@@ -1,7 +1,7 @@
 
 'use strict';
 
-const CACHE = 'nutritrace-v8-5-20261129-coach';
+const CACHE = 'nutritrace-v8-6-20261129-pantry';
 // Replaces nutritrace-v7-20261126-v72; immutable source DB caches are preserved.
 
 const CORE = [
@@ -21,6 +21,8 @@ const CORE = [
   './coach-v81.css',
   './coach-recipe-v737.js',
   './coach-semantic-v8.js',
+  './pantry-v86.js',
+  './achievements-v86.js',
   './coach-actions-v73.js',
   './coach-actions-v73.css',
   './diary-actions-v73.js',
