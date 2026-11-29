@@ -32,23 +32,20 @@ function joinedAttachments(items){
 // Retain the explanation the user asked for. The old UI replaced the entire
 // answer with a table and procedure, discarding the assessment before it.
 function recipeAnswer(answer,draft){
- const lines=String(answer||'').split(/\r?\n/);let table=false,replaced=false;const out=[];
+ const lines=String(answer||'').split(/\r?\n/),out=[];let table=false;
  const cleanCell=v=>String(v??'').replace(/[|\r\n]/g,' ').trim();
  for(let i=0;i<lines.length;i++){
-  const line=lines[i];
-  if(!replaced&&/\|/.test(line)&&/ingredient[ei]|alimento/i.test(line)&&/^\s*\|?\s*:?-{3,}/.test(lines[i+1]||'')){
-   out.push('| Ingrediente | Quantità |','|---|---:|',...(draft?.items||[]).map(x=>'| '+cleanCell(x.name)+' | '+(x.grams>0?Number(x.grams).toLocaleString('it-IT',{maximumFractionDigits:2})+' g':cleanCell(x.raw||'Non indicata'))+' |'));
-   table=true;replaced=true;i++;continue;
-  }
+  const line=lines[i],plain=line.replace(/[*_#`]/g,'').trim();
+  // Original/variant ingredient and nutrition tables belong to the verified cards only.
+  if(line.includes('|')&&/^\s*\|?\s*:?-{3,}/.test(lines[i+1]||'')){table=true;i++;continue;}
   if(table){if(line.includes('|')&&line.trim())continue;table=false;}
-  // All serving counts displayed in the verified cards derive from the same structured value.
-  if(/^\s*(?:[#*]+\s*)?(?:porzioni(?: originali| proposte| variante)?|fette)\s*[*]*\s*:\s*[*]*\d+/i.test(line))continue;
-  // Numerical nutrition belongs to the deterministic cards, not the prose.
-  if(/\d/.test(line)&&(/\b(?:kcal|calorie|kilocalorie)\b/i.test(line)||/\d[^\n]*%[^\n]*(?:caloric|legger)|(?:caloric|legger)[^\n]*\d[^\n]*%/i.test(line)))continue;
+  if(/^(?:porzioni(?: originali| proposte| variante)?|fette|totale (?:massa|stimato|kcal|calorie)|valori nutrizionali|calorie per|energia|proteine|carboidrati|grassi|fibre|zuccheri)\b/i.test(plain)&&/\d/.test(plain))continue;
+  if(/\d/.test(plain)&&(/\b(?:kcal|calorie|kilocalorie)\b/i.test(plain)||/\d[^\n]*%[^\n]*(?:caloric|legger)|(?:caloric|legger)[^\n]*\d[^\n]*%/i.test(plain)))continue;
   out.push(line);
  }
- const text=out.join('\n').replace(/\n{4,}/g,'\n\n\n').trim();
- return text+'\n\nI valori nutrizionali verificati, le stime e le fonti sono nelle schede qui sotto.';
+ const prose=out.join('\n').replace(/\n{4,}/g,'\n\n').trim();
+ const tab=draft?.items?.length?['','', '**'+(draft.name||'Ingredienti')+'**','| Ingrediente | Quantità |','|---|---:|',...draft.items.map(x=>'| '+cleanCell(x.name)+' | '+(x.grams>0?Number(x.grams).toLocaleString('it-IT',{maximumFractionDigits:2})+' g':cleanCell(x.raw||'Non indicata'))+' |')].join('\n'):'';
+ return (prose+tab).trim()+'\n\nI valori nutrizionali verificati, le stime e le fonti sono nelle schede qui sotto.';
 }
 function traceStats(trace=[],fallback=null){
  const byProvider=new Map(),byPhase=new Map();let prompt=0,completion=0,cached=0,reasoning=0,reports=0,unknown=0;
@@ -68,5 +65,6 @@ function dailyProviders(threads,date){
  const trace=[];for(const t of threads||[])for(const m of t.messages||[])if(m.role==='assistant')for(const call of m.providerTrace||[]){const at=call.startedAt||m.createdAt;if(at&&Number.isFinite(new Date(at).getTime())&&new Date(at).toISOString().slice(0,10)===date)trace.push(call);}
  return traceStats(trace);
 }
-return {localReply,recipeContext,historyMessages,hasAttachmentContext,directAttachmentQuestion,joinedAttachments,recipeAnswer,traceStats,dailyProviders};
+function usageBreakdown(app,local,date){const total=app?.date===date?n(app.totalTokens??(n(app.prompt)+n(app.completion))):null;const rows=Array.isArray(app?.models)?app.models.filter(x=>x&&typeof x.provider==='string'&&typeof x.model==='string'):[];const attributed=rows.reduce((sum,x)=>sum+n(x.prompt)+n(x.completion),0);return {total,rows,attributed,unattributed:total===null?null:Math.max(0,total-attributed),consistent:total===null||attributed<=total,localTotal:n(local?.total),localRows:local?.providers||[]};}
+return {localReply,recipeContext,historyMessages,hasAttachmentContext,directAttachmentQuestion,joinedAttachments,recipeAnswer,traceStats,dailyProviders,usageBreakdown};
 });

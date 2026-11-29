@@ -97,9 +97,9 @@ module.exports=async function handler(req,res){
  if(byteLength(raw)>(body.extractV81===true?MAX_ATTACHMENTS_BODY:MAX_BODY))return res.status(413).json({error:'Contenuto troppo lungo: riduci la conversazione'});
  const v8=body.collaborativeV8===true,v8Usage=body.v8Usage===true||v8;
  const usageKey=v8Usage?'coach-v8':MODEL;
- async function recordV8(trace){const known=(trace||[]).filter(x=>x.usage);if(!known.length)return null;try{const snapshots=await Promise.all(known.map(x=>Usage.record('coach-v8',x.usage,{env:process.env,fetcher:fetch}).catch(()=>null)));return snapshots.filter(Boolean).sort((a,b)=>(b.totalTokens??b.used)-(a.totalTokens??a.used))[0]||null;}catch{return null;}}
+ async function recordV8(trace){const known=(trace||[]).filter(x=>x.usage);if(!known.length)return null;try{const snapshots=await Promise.all(known.map(x=>Usage.record('coach-v8',x.usage,{env:process.env,fetcher:fetch,provider:x.provider,providerModel:x.model}).catch(()=>null)));return snapshots.filter(Boolean).sort((a,b)=>(b.totalTokens??b.used)-(a.totalTokens??a.used))[0]||null;}catch{return null;}}
  const usageMeta=u=>u?{totalTokens:u.prompt_tokens+u.completion_tokens,promptTokens:u.prompt_tokens,cachedTokens:u.prompt_tokens_details?.cached_tokens||0,completionTokens:u.completion_tokens,...(Number.isSafeInteger(u.completion_tokens_details?.reasoning_tokens)?{reasoningTokens:u.completion_tokens_details.reasoning_tokens,reasoningComplete:u.reasoning_complete!==false}:{})}:null;
- if(body.usageOnly===true){let appUsage=null;try{appUsage=await Usage.read(usageKey,{env:process.env,fetcher:fetch});}catch{console.warn('[CoachUsage] Aggregate unavailable');}return res.status(200).json({appUsage,reference:v8Usage?null:Usage.reference(MODEL,process.env),model:usageKey});}
+ if(body.usageOnly===true){let appUsage=null;try{appUsage=await (v8Usage&&Usage.readBreakdown?Usage.readBreakdown(usageKey,{env:process.env,fetcher:fetch}).catch(()=>Usage.read(usageKey,{env:process.env,fetcher:fetch})):Usage.read(usageKey,{env:process.env,fetcher:fetch}));}catch{console.warn('[CoachUsage] Aggregate unavailable');}return res.status(200).json({appUsage,reference:v8Usage?null:Usage.reference(MODEL,process.env),model:usageKey});}
  if(body.foodLookup!==undefined)return res.status(410).json({error:'La ricerca USDA online non è più attiva. Usa il Master DB locale.'});
  if(body.attachmentsV81!==undefined&&body.extractV81!==true)return res.status(400).json({error:'Gli allegati si leggono una sola volta con la funzione dedicata.'});
  if(body.extractV81===true){
@@ -177,7 +177,7 @@ module.exports=async function handler(req,res){
   const data=await response.json();
   let appUsage=null;const u=Usage.normalize(data.usage),usage=usageMeta(Router.usageOf(data));
   if(routed)appUsage=await recordV8(routed.trace);
-  else if(u&&(v8Usage||process.env.VERCEL_ENV==='production')){try{appUsage=await Usage.record(usageKey,data.usage,{env:process.env,fetcher:fetch});}catch{console.warn('[CoachUsage] Usage telemetry unavailable');}}
+  else if(u&&(v8Usage||process.env.VERCEL_ENV==='production')){try{appUsage=await Usage.record(usageKey,data.usage,{env:process.env,fetcher:fetch,...(v8Usage?{provider:'groq',providerModel:data.model||MODEL}:{})});}catch{console.warn('[CoachUsage] Usage telemetry unavailable');}}
   const meta={usage,appUsage,providerLimits:Usage.providerLimits(response),model:data.model||MODEL,reference:v8Usage?null:Usage.reference(MODEL,process.env),usageComplete:routed?routed.usageComplete:!!usage,requestMetrics:{systemChars:system.length,historyChars:JSON.stringify(recent).length,contextChars:contextText.length,toolSchemaChars:tools?JSON.stringify(tools).length:0},...(routed?{provider:routed.provider,providerCalls:routed.trace}:{provider:'groq',providerCalls:[{provider:'groq',model:data.model||MODEL,phase:'chat',status:'ok',startedAt:requestStartedAt,completedAt:new Date().toISOString(),usage:Router.usageOf(data),usageStatus:usage?'reported':'unreported'}]})};
   const choice=data?.choices?.[0];
   const finish=choice?.finish_reason||'unknown';
