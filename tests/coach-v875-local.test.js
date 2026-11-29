@@ -1,0 +1,5 @@
+const test=require('node:test'),a=require('node:assert/strict'),P=require('../pantry-v86'),C=require('../coach-client-v81');
+test('V875 repeat adverb normalizes before parsing',()=>a.equal(P.parseItem(P.classify('Aggiungi nuovamente 4 uova alla dispensa').body).count,4));
+test('V875 cooked pasta excludes green fresh and selects plain',()=>{const bad={id:'bad',name:'Pasta, green, fresh, cooked'},good={id:'good',name:'Pasta cooked'};a.equal(P.riceMatch('pasta cotta',[bad]),null);a.equal(P.riceMatch('pasta bianca cotta',[bad,good]).id,'good');});
+test('V875 natural stock question reads actual inventory',()=>{const h=[{role:'user',content:'Aggiungi uova alla dispensa'}];a.match(C.operationalReply('Quante uova mi sono rimaste?',h,{profile:{plannerV72:{pantry:[{foodId:'e',name:'uova',grams:200}]}},foods:[]}),/4 uova/);});
+test('V875 contextual quantity after verified addition',()=>{const h=[{role:'assistant',actions:[{operation:'pantry_command_v86',status:'applied',payload:{kind:'pantry',changes:[{mode:'add'}]}}]}];a.equal(P.contextualRequest('Ora 100g di pasta bianca cotta',h).command,'Aggiungi alla dispensa 100g di pasta bianca cotta');});

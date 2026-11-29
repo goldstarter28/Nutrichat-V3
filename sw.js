@@ -1,7 +1,7 @@
 
 'use strict';
 
-const CACHE = 'nutritrace-v8-7-4-20261129';
+const CACHE = 'nutritrace-v8-7-5-20261129';
 // Replaces nutritrace-v7-20261126-v72; immutable source DB caches are preserved.
 
 const CORE = [
