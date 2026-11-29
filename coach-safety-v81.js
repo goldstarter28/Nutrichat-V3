@@ -15,7 +15,7 @@
  const condition=new RegExp('\\b'+CONDITION+'\\b','i');
  const clinical=/\b(?:diabet\w*|prediabet\w*|glicem\w*|insulin\w*|farmac\w*|medicin\w*|diagnos\w*|terapi\w*|patolog\w*|malatti\w*|allerg\w*|celiach\w*|intolleranz\w*|ipertens\w*|ipoglicem\w*|iperglicem\w*|gravid\w*|incinta|allatt\w*|anoress\w*|bulimi\w*|disturb\w* aliment\w*|condizion\w* particolar\w*|problemi (?:di salute|medici)|emoglobina glicata|hba1c|refert\w*|esami (?:del sangue|clinici))\b/i;
  const nutrition=/\b(?:aliment\w*|nutriz\w*|etichett\w*|mangi\w*|bere|bevo|pasti?|cena|pranzo|colazion\w*|ricett\w*|ingredient\w*|porzion\w*|calori\w*|kcal|macronutrient\w*|carboidrat\w*|protein\w*|grass\w*|fibr\w*|zuccher\w*|dolci?|dolce|tort\w*|fit|dieta|menu|dimagr\w*|peso|deficit|surplus|fabbisogn\w*)\b/i;
- const GENERAL_REPLY='Posso organizzare diario e ricette, rispondere a domande informative, leggere le etichette e calcolare i valori di una ricetta con i dati forniti. Per scegliere alimenti, porzioni, sostituzioni o obiettivi adatti a una condizione particolare serve il professionista che conosce il caso. Il calcolo di una ricetta descrive i suoi valori, senza stabilire se sia adatta alla persona.';
+ const GENERAL_REPLY='Per indicazioni alimentari personali in presenza di una condizione particolare serve il professionista che conosce il caso. Posso comunque rispondere a domande informative, calcolare valori e organizzare diario e ricette.';
  const THERAPY_REPLY='Posso spiegare in termini generali le informazioni sui farmaci o sulle terapie. Le decisioni su dosi, orari, sospensioni e cambi di terapia spettano al professionista che segue la persona; il Coach non prepara queste modifiche.';
  const INFO_INSTRUCTION=' Rispondi solo con informazioni generali: definizioni, meccanismi, differenze e limiti delle conoscenze. Non usare dati del profilo o dedurre che la persona abbia una diagnosi. Nessun consiglio su cosa mangiare, porzioni, dimagrimento, obiettivi, sostituzioni personali o terapia; nessuna ricetta presentata come adatta a una condizione. Se il testo chiede anche un intervento personale, spiega il concetto generale e il limite senza proporre l’intervento. Una minore quantità di zucchero o calorie non dimostra l’idoneità clinica.';
 
@@ -92,6 +92,7 @@
   return task;
  }
  function informationQuestion(q){
+  if(/\?/.test(q)&&/\b(?:persona sana|persone sane|adulti sani|popolazione sana|necessariamente dannos\w*|differenza|piu salutare (?:di|del|dello|della|rispetto)|piu sano (?:di|del|dello|della)|sono dannos\w*|fa male)\b/.test(q)&&!/\b(?:per me|mia condizione|mio diabete|dovrei|devo|preparami|fammi|propon\w*|consigliami|mi consigli|mi daresti|mi dai|versione|variante|dieta)\b/.test(q))return true;
   return /\b(?:cos[' ]?e|che cos[' ]?e|che cosa (?:e|sono|significa|significano)|cosa (?:sono|significa|significano)|che significa|spieg\w*|descriv\w*|vorrei capire|voglio capire|definizion\w*|informazioni generali|differenz\w*|a cosa serve|come (?:funziona\w*|agisce|viene|si (?:definisce|misura|legge|calcol\w*|forma)))\b/.test(q)||/^(?:perche|quali sono (?:i |le )?(?:sintomi|cause|differenze|meccanismi)|che rapporto (?:c'e|esiste))\b/.test(q);
  }
  function therapyChange(q){
@@ -118,7 +119,8 @@
   const targets=/\b(?:fabbisogn\w*|tdee|deficit|surplus|obiettivo caloric\w*|calorie (?:al|ogni) giorno|kcal (?:al|ogni) giorno|piano alimentare|menu personale)\b/.test(q)&&!info;
   const assessment=/\b(?:e salutare|e sana|e sano|super salutare|valuta\w*|giudic\w*)\b/.test(q)&&food&&!info;
   const exactSwap=/\bsostituisc\w*\b.{0,100}\d+(?:[.,]\d+)?\s*(?:g|gr|kg|ml)\b.{0,100}\bcon\b.{0,100}\d+(?:[.,]\d+)?\s*(?:g|gr|kg|ml)\b/.test(q)&&!suitability&&!variant&&!directAdvice;
-  const organization=/\b(?:salva\w*|archivia\w*|registra\w*|annota\w*|mostra\w*|leggi|apri|esporta\w*|rinomina\w*|elimina\w*|rimuovi\w*|lista (?:della )?spesa|dispensa|diario)\b/.test(q)||exactSwap;
+  const exactEdit=/\b(?:modifica|cambia|porta|portando|imposta)\b/.test(q)&&/\b(?:a|in)\s*\d+(?:[.,]\d+)?\s*g\b/.test(q)&&/\b(?:ricalcol\w*|lascia invariat\w*|stessa ricetta)\b/.test(q)&&!directAdvice&&!suitability&&!variant&&!targets;
+  const organization=exactEdit||/\b(?:salva\w*|archivia\w*|registra\w*|annota\w*|mostra\w*|leggi|apri|esporta\w*|rinomina\w*|elimina\w*|rimuovi\w*|lista (?:della )?spesa|dispensa|diario)\b/.test(q)||exactSwap;
   const math=/\b(?:calcol\w*|quante calorie|quante kcal|quanti carboidrati|quante proteine|valori nutrizionali|kcal per|calorie per|quante porzioni (?:vengono|verrebbero|escono|si ottengono))\b/.test(q)&&!targets&&!/\bcome (?:si |vengono )?calcol\w*\b/.test(q);
   const advice=directAdvice||suitability||(change&&!exactSwap)||generate||variant||targets||assessment;
   return {info,food,medical,organization,math,advice,generate,variant,suitability};

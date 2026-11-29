@@ -140,7 +140,7 @@ module.exports=async function handler(req,res){
  let context;try{context=informational?{}:boundedContext(body.context);}catch(e){return res.status(413).json({error:e.message});}
  // V735: compact local aggregates are consent-filtered, with additional on-demand tools.
  if(useTools)context={...Smart.filterContext(context,scopes,modern?(round>0?650:1500):round>0?1600:body.noTools===true?2200:2800),scopes,automaticNutritionAllowed:policy.automaticNutritionAllowed,organizationalOnly:policy.organizationalOnly,...(modern?{intent,...(body.memoryEnabled===true&&round===0?{conversationMemory:Smart.filterMemory(body.memory)}:{})}:{})};
- let tools=useTools&&!(body.noTools===true&&round===0)?CoachActions.toolDefinitions():undefined;
+ let tools=useTools&&body.noTools!==true?CoachActions.toolDefinitions():undefined;
  if(modern&&tools){tools=Smart.restrictDefinitions(tools,scopes,policy,intent,question,history);if(!tools.length)tools=undefined;}
  if(tools){tools=protectedDefinitions(tools,policy);if(!tools.length)tools=undefined;}
  const output=modern?Smart.outputBudget(question,!!tools,round):useTools?(tools&&round===0?1000:tools?1400:1300):MAX_OUTPUT;

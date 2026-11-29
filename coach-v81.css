@@ -26,3 +26,21 @@
 .coach-v738 .coach-provider-links-v81 a{color:var(--accent);text-decoration:underline;min-height:30px}
 .coach-v738 .coach-composer-line-v738 .coach-attach-v81{font-size:23px;line-height:1;padding:5px;min-width:42px}
 @media(max-width:380px){.coach-v738 .coach-composer-line-v738{gap:3px}.coach-v738 .coach-composer-line-v738 .coach-btn{min-width:38px;padding:5px}.aurora-coach .v5-coach.coach-v738 .coach-composer-line-v738 textarea{padding:10px 7px}.coach-v738 .coach-usage-table-v81 th,.coach-v738 .coach-usage-table-v81 td{padding:6px 3px}}
+
+/* V8.2: stable chat typography, visible totals and optional technical details. */
+.aurora-coach .v5-coach.coach-v738 .coach-message.assistant .coach-markdown{font-size:16px;line-height:1.55;min-width:0;overflow-wrap:anywhere}
+.aurora-coach .v5-coach.coach-v738 .coach-message.assistant .coach-markdown :is(p,li,td,th,strong,em){font-size:inherit;line-height:inherit}
+.aurora-coach .v5-coach.coach-v738 .coach-message.assistant .coach-markdown :is(h1,h2,h3,h4){font-size:1.13em;line-height:1.35;margin:14px 0 7px}
+.aurora-coach .v5-coach.coach-v738 .coach-message.assistant .coach-table{font-size:15px;line-height:1.45}
+.aurora-coach .v5-coach.coach-v738 .coach-recipe-v738{font-size:15px;line-height:1.45;padding:14px;gap:12px;border-radius:12px;box-shadow:none;background:var(--card)}
+.aurora-coach .v5-coach.coach-v738 .coach-recipe-v738>strong{font-size:19px;line-height:1.35}
+.aurora-coach .v5-coach.coach-v738 .coach-recipe-summary-v738>div{border:0;background:var(--surface-2,var(--card));border-radius:8px;padding:10px}
+.aurora-coach .v5-coach.coach-v738 .coach-recipe-summary-v738 strong{font-size:24px;line-height:1.2;font-weight:700}
+.aurora-coach .v5-coach.coach-v738 .coach-recipe-summary-v738 small,.aurora-coach .v5-coach.coach-v738 .coach-recipe-v738 small{font-size:14px;line-height:1.45}
+.aurora-coach .v5-coach.coach-v738 .coach-recipe-v738 :is(summary,label,.coach-recipe-partial,.coach-recipe-comparison,.coach-v82-serving){font-size:15px;line-height:1.5}
+.aurora-coach .v5-coach.coach-v738 .coach-ingredient-summary-v738>div>span{font-size:15px}
+.aurora-coach .v5-coach.coach-v738 .coach-v82-macros{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.aurora-coach .v5-coach.coach-v738 .coach-v82-macros>div{display:grid;gap:4px;padding:9px 5px;border-top:1px solid var(--line);font-size:14px;line-height:1.4}
+.aurora-coach .v5-coach.coach-v738 .coach-v82-assumptions{border-top:1px solid var(--line);font-size:14px}
+.aurora-coach .v5-coach.coach-v738 .coach-v82-assumptions li{font-size:14px;margin:6px 0}
+@media(max-width:360px){.aurora-coach .v5-coach.coach-v738 .coach-recipe-v738{padding:9px}.aurora-coach .v5-coach.coach-v738 .coach-recipe-summary-v738 strong{font-size:20px}}

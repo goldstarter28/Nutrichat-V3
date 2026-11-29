@@ -6,6 +6,9 @@ const clean=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toL
 function localReply(question){
  const q=clean(question).replace(/[!?.,;:]+$/g,'').trim();
  if(/^(?:ciao|salve|buongiorno|buonasera|buona sera|hey|ehi)(?: coach(?: ai)?)?$/.test(q))return 'Ciao! Come posso aiutarti oggi?';
+ // Only explicitly supplied proportional nutrition values; no guessed foods or clinical targets.
+ const math=q.match(/^se un alimento contiene (\d+(?:[.,]\d+)?) kcal,\s*(\d+(?:[.,]\d+)?) g di proteine,\s*(\d+(?:[.,]\d+)?) g di carboidrati e (\d+(?:[.,]\d+)?) g di grassi per (\d+(?:[.,]\d+)?) g,\s*quanto assumo mangiandone (\d+(?:[.,]\d+)?) g$/);
+ if(math){const [k,p,c,f,b,g]=math.slice(1).map(x=>Number(x.replace(',','.')));if(b>0&&g>0&&[k,p,c,f,b,g].every(Number.isFinite)){const fmt=x=>(x*g/b).toLocaleString('it-IT',{maximumFractionDigits:2});return `Per ${g.toLocaleString('it-IT')} g: **${fmt(k)} kcal**, ${fmt(p)} g di proteine, ${fmt(c)} g di carboidrati e ${fmt(f)} g di grassi.`;}}
  return null;
 }
 function recipeContext(d){
@@ -38,6 +41,8 @@ function recipeAnswer(answer,draft){
    table=true;replaced=true;i++;continue;
   }
   if(table){if(line.includes('|')&&line.trim())continue;table=false;}
+  // All serving counts displayed in the verified cards derive from the same structured value.
+  if(/^\s*(?:[#*]+\s*)?(?:porzioni(?: originali| proposte| variante)?|fette)\s*[*]*\s*:\s*[*]*\d+/i.test(line))continue;
   // Numerical nutrition belongs to the deterministic cards, not the prose.
   if(/\d/.test(line)&&(/\b(?:kcal|calorie|kilocalorie)\b/i.test(line)||/\d[^\n]*%[^\n]*(?:caloric|legger)|(?:caloric|legger)[^\n]*\d[^\n]*%/i.test(line)))continue;
   out.push(line);
