@@ -31,21 +31,33 @@ function joinedAttachments(items){
 }
 // Retain the explanation the user asked for. The old UI replaced the entire
 // answer with a table and procedure, discarding the assessment before it.
-function recipeAnswer(answer,draft){
- const lines=String(answer||'').split(/\r?\n/),out=[];let table=false;
+function recipeAnswer(answer,draft,{unverified=false}={}){
+ const lines=String(answer||'').split(/\r?\n/),out=[];let table=false,keep=[];
  const cleanCell=v=>String(v??'').replace(/[|\r\n]/g,' ').trim();
+ const split=line=>line.trim().replace(/^\|/,'').replace(/\|$/,'').split('|').map(v=>v.trim());
+ const nutrient=/(?:kcal|calori|energia|proteine|carboidrati|grassi|fibre|nutrient|zuccheri|impatto|differenza\s*%)/i;
+ const safeCell=v=>nutrient.test(v)&&/\d/.test(v)?'Valore non verificato':cleanCell(v);
  for(let i=0;i<lines.length;i++){
   const line=lines[i],plain=line.replace(/[*_#`]/g,'').trim();
-  // Original/variant ingredient and nutrition tables belong to the verified cards only.
-  if(line.includes('|')&&/^\s*\|?\s*:?-{3,}/.test(lines[i+1]||'')){table=true;i++;continue;}
-  if(table){if(line.includes('|')&&line.trim())continue;table=false;}
+  // Unverified proposals remain readable, but numerical nutrition claims never become DB results.
+  if(line.includes('|')&&/^\s*\|?\s*:?-{3,}/.test(lines[i+1]||'')){
+   const headers=split(line);keep=unverified&&headers.some(v=>/ingrediente|alimento|modifica|sostituzione|riga/i.test(v))?headers.map((v,j)=>({v,j})).filter(x=>!nutrient.test(x.v)).map(x=>x.j):[];
+   table=true;if(keep.length){out.push('| '+keep.map(j=>cleanCell(headers[j])).join(' | ')+' |');out.push('| '+keep.map(()=>'---').join(' | ')+' |');}i++;continue;
+  }
+  if(table){if(line.includes('|')&&line.trim()){if(keep.length){const row=split(line);out.push('| '+keep.map(j=>safeCell(row[j]||'')).join(' | ')+' |');}continue;}table=false;keep=[];}
   if(/^(?:porzioni(?: originali| proposte| variante)?|fette|totale (?:massa|stimato|kcal|calorie)|valori nutrizionali|calorie per|energia|proteine|carboidrati|grassi|fibre|zuccheri)\b/i.test(plain)&&/\d/.test(plain))continue;
   if(/\d/.test(plain)&&(/\b(?:kcal|calorie|kilocalorie)\b/i.test(plain)||/\d[^\n]*%[^\n]*(?:caloric|legger)|(?:caloric|legger)[^\n]*\d[^\n]*%/i.test(plain)))continue;
   out.push(line);
  }
  const prose=out.join('\n').replace(/\n{4,}/g,'\n\n').trim();
  const tab=draft?.items?.length?['','', '**'+(draft.name||'Ingredienti')+'**','| Ingrediente | Quantità |','|---|---:|',...draft.items.map(x=>'| '+cleanCell(x.name)+' | '+(x.grams>0?Number(x.grams).toLocaleString('it-IT',{maximumFractionDigits:2})+' g':cleanCell(x.raw||'Non indicata'))+' |')].join('\n'):'';
- return (prose+tab).trim()+'\n\nI valori nutrizionali verificati, le stime e le fonti sono nelle schede qui sotto.';
+ return (prose+tab).trim()+'\n\n'+(unverified?'La proposta della variante è riportata come testo non verificato. Mancano la scheda della variante e i relativi calcoli dal database.':'I valori nutrizionali verificati, le stime e le fonti sono nelle schede qui sotto.');
+}
+function responseStatus(message={}){
+ const truncated=message.truncated===true||message.finishReason==='length'&&!message.continued;
+ if(message.failureCode==='COACH_VARIANT_MISSING'&&!truncated)return {kind:'variant',text:'Variante non verificata: non è stata creata la relativa scheda con i calcoli dal database.',retryLabel:'Rigenera la risposta'};
+ if(message.incomplete||truncated)return {kind:'incomplete',text:'Risposta non completata',retryLabel:'Riprova risposta'};
+ return null;
 }
 function traceStats(trace=[],fallback=null){
  const byProvider=new Map(),byPhase=new Map();let prompt=0,completion=0,cached=0,reasoning=0,reports=0,unknown=0;
@@ -66,5 +78,5 @@ function dailyProviders(threads,date){
  return traceStats(trace);
 }
 function usageBreakdown(app,local,date){const total=app?.date===date?n(app.totalTokens??(n(app.prompt)+n(app.completion))):null;const rows=Array.isArray(app?.models)?app.models.filter(x=>x&&typeof x.provider==='string'&&typeof x.model==='string'):[];const attributed=rows.reduce((sum,x)=>sum+n(x.prompt)+n(x.completion),0);return {total,rows,attributed,unattributed:total===null?null:Math.max(0,total-attributed),consistent:total===null||attributed<=total,localTotal:n(local?.total),localRows:local?.providers||[]};}
-return {localReply,recipeContext,historyMessages,hasAttachmentContext,directAttachmentQuestion,joinedAttachments,recipeAnswer,traceStats,dailyProviders,usageBreakdown};
+return {localReply,recipeContext,historyMessages,hasAttachmentContext,directAttachmentQuestion,joinedAttachments,recipeAnswer,responseStatus,traceStats,dailyProviders,usageBreakdown};
 });

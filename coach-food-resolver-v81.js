@@ -49,17 +49,24 @@ const attributes=[
  {key:'sugar',groups:[['unsweetened','senza zucchero','senza zuccheri','non zuccherato','non zuccherata'],['sweetened','zuccherato','zuccherata']]}
 ];
 const tokenKeys=new Map();for(const attr of attributes)attr.groups.forEach((group,i)=>group.filter(x=>!x.includes(' ')&&!x.includes('%')).forEach(x=>tokenKeys.set(stem(x),'@'+attr.key+i)));
-const tokenKey=t=>tokenKeys.get(stem(t))||stem(t);
+// Nutrient labels qualify a percentage; translations must not hide an otherwise exact identity.
+const nutrientTokenKeys=new Map([['grass','@fat-label'],['lipid','@fat-label'],['fat','@fat-label']]);
+const tokenKey=t=>nutrientTokenKeys.get(stem(t))||tokenKeys.get(stem(t))||stem(t);
 const has=(s,p)=>s===p||s.startsWith(p+' ')||s.endsWith(' '+p)||s.includes(' '+p+' ');
 const flagCache=new Map();
 function flags(v){let s=norm(v);if(flagCache.has(s))return flagCache.get(s);const out={};for(const a of attributes){const matches=a.groups.flatMap((g,i)=>g.filter(p=>has(s,p)||p.split(' ').length===2&&p.split(' ').every(w=>!stop.has(w)&&!['non','senza','without','no','with','in'].includes(w)&&has(s,w))).map(p=>({i,p}))).sort((a,b)=>b.p.length-a.p.length);if(matches.length)out[a.key]=matches[0].i;}if(out.cooking!==undefined&&out.state===undefined)out.state=0;if(flagCache.size>=12000)flagCache.delete(flagCache.keys().next().value);flagCache.set(s,out);return out;}
 function compound(v){return /\+|\boppure\b|\bo\s+[a-zà-ÿ][a-zà-ÿ0-9]*\b/i.test(v)||/\b\d+\s+[^,]+\s+e\s+\d+\b/.test(v);}
 function candidateText(c){return [c?.name,c?.name_en,c?.officialName].filter(Boolean).join(' ');}
+// Names of distinct cultured products are identity constraints, not nutritional synonyms.
+// Apply the same constraint to local matching, cached choices and semantic suggestions.
+const culturedProducts=[['yogurt','yoghurt','yogourt','jogurt'],['skyr'],['kefir','kefyr'],['quark','quarg']];
+function culturedProduct(v){const s=norm(v),found=culturedProducts.map((words,i)=>words.some(word=>has(s,word))?i:-1).filter(i=>i>=0);return found.length===1?found[0]:found.length?-2:-1;}
 // Product identity gates are independent of nutritional similarity. In particular chemical leaveners are not interchangeable.
 function family(v){const q=norm(v);if(/\b(?:baking powder|raising agent|lievito (?:chimico|istantaneo|in polvere|per dolci)|levure chimique|backpulver)\b/.test(q))return 'chemical-leavener';if(/\b(?:baking soda|bicarbonat\w*|sodium hydrogen carbonate)\b/.test(q))return 'bicarbonate';if(/\b(?:yeast|lievito di birra|lievito fresco|lievito secco|lievito alimentare)\b/.test(q))return 'yeast';if(/\b(?:panna|cream|creme)\b/.test(q)&&/\b(?:da montare|liquid\w*|whipping cream|heavy cream|cream whipping|creme fraiche liquide|panna fresca)\b/.test(q))return 'liquid-cream';return '';}
 function familyCompatible(name,c){const f=family(name),q=norm(candidateText(c));if(f==='chemical-leavener')return family(q)==='chemical-leavener'&&!/\b(?:soda|bicarbonat\w*|yeast|dough|pastry|cake|low sodium|reduced sodium|iposodic\w*)\b/.test(q);if(f==='bicarbonate')return family(q)==='bicarbonate';if(f==='yeast')return family(q)==='yeast'&&!/\b(?:dough|cake|pudding|pastry)\b/.test(q);if(f==='liquid-cream')return /\b(?:panna|cream|creme)\b/.test(q)&&!/\b(?:whipped|montata|montato|sweetened|zuccherat\w*|ice cream|gelato|sour cream|panna acida|cream cheese|formaggio|powder|polvere|sauce|salsa|soup|zuppa|biscuit|cake|chocolate|cioccolato|yogurt|yoghurt)\b/.test(q)&&(/\b(?:whipping|heavy|liquid\w*|fresc\w*|da montare|double cream|cream double|cream 30|cream 35|cream 36|cream 38|cream 40)\b/.test(q)||/^(?:cream|panna)(?:\s+(?:milk|latte|pasteurized|pastorizzata|uht|fresh|fresca|fluid|liquid))*$/.test(q));return true;}
 function compatible(name,c,{queries=[],strict=false}={}){
  if(!c||!c.id||!c.name||compound(name)||!familyCompatible(name,c))return false;const q={...flags(name)},t={...flags(candidateText(c))};if(family(name)==='chemical-leavener'){delete q.form;delete t.form;}
+ const product=culturedProduct(name);if(product===-2||product>=0&&culturedProduct(candidateText(c))!==product)return false;
  for(const [k,v] of Object.entries(q)){if(t[k]!==undefined&&t[k]!==v)return false;if(strict&&(['grain','form','cooking','medium','drain','sodium','sugar'].includes(k)||['state','dryness','packing'].includes(k)&&v===0||k==='fat'&&v!==2||k==='part'&&v!==2)&&t[k]===undefined)return false;}
  // An unqualified ingredient must not become a concentrate, isolated part, cooked/dried food or compound dish.
  if(q.cooking===undefined&&t.cooking===2||q.sodium===undefined&&t.sodium===0||q.state===undefined&&t.state===0||q.dryness===undefined&&t.dryness===0||q.form===undefined&&t.form!==undefined&&t.form!==4||q.part===undefined&&t.part!==undefined&&t.part!==2)return false;

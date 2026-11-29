@@ -46,3 +46,15 @@
 @media(max-width:360px){.aurora-coach .v5-coach.coach-v738 .coach-recipe-v738{padding:9px}.aurora-coach .v5-coach.coach-v738 .coach-recipe-summary-v738 strong{font-size:20px}}
 
 .coach-v82-macros>div small{font-size:.875rem;line-height:1.4;overflow-wrap:anywhere}.coach-v82-macros>div span{font-size:.95rem;line-height:1.4}.coach-usage-modal-v81 .coach-usage-table-v81 small{display:block;overflow-wrap:anywhere}
+
+/* V8.4: distinguish missing source data from transport errors. */
+.coach-v84-missing{margin:12px 0;padding:12px 14px;border:1px solid #c59b42;border-radius:12px;background:rgba(203,163,66,.08)}
+.coach-v84-missing summary{font-weight:700;cursor:pointer;line-height:1.5}
+.coach-v84-missing p,.coach-v84-missing small{line-height:1.5}
+.coach-v84-missing fieldset{margin:12px 0;padding:12px;border:1px solid var(--line,#d6ddd9);border-radius:10px;min-width:0}
+.coach-v84-missing legend{font-weight:600;padding:0 4px}
+.coach-v84-missing label{display:grid;gap:5px;margin-top:10px;font-size:13px}
+.coach-v84-missing input{width:100%;box-sizing:border-box;min-height:44px;font-size:16px;border:1px solid var(--line,#ccd8cf);border-radius:8px;padding:8px 10px;color:inherit;background:var(--panel,#fff)}
+.coach-v84-missing small{display:block;margin-top:8px}
+.coach-v84-manual-source{font-size:12px;line-height:1.5}
+.coach-variant-status{font-size:13px;line-height:1.5;padding:10px 12px;border:1px solid #c59b42;border-radius:10px;background:rgba(203,163,66,.08);color:inherit}
