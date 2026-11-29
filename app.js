@@ -1006,7 +1006,7 @@ async function loadMasterDetail(row){
 }
 function masterGrade(arr){ return String(arr?.[6]||'C').toUpperCase(); }
 function masterWarning(arr){ return clean(arr?.[5]||''); }
-function masterPick(detail,ids){ for(const id of ids||[]){ const a=detail?.n?.[id]; if(!a||!Number.isFinite(Number(a[0]))) continue; return {id,arr:a,grade:masterGrade(a),warning:masterWarning(a)}; } return null; }
+function masterPick(detail,ids){ for(const id of ids||[]){ const a=detail?.n?.[id]; if(!a||!['number','string'].includes(typeof a[0])||(typeof a[0]==='string'&&!a[0].trim())||!Number.isFinite(Number(a[0]))) continue; return {id,arr:a,grade:masterGrade(a),warning:masterWarning(a)}; } return null; }
 function masterNd(detail,ids){ for(const id of ids||[]){ const a=detail?.nd?.[id]; if(a)return {id,arr:a}; } return null; }
 function nutrientEligibleForDeficiency(n){
   if(!n||!Number.isFinite(Number(n.amount)))return false;
@@ -1024,6 +1024,7 @@ function masterToFood(row,detail,manifest,alias=''){
   if(Array.isArray(row.categories))f.categories=row.categories;
 
   if(isMissing(label.salt)){ const na=masterPick(detail,['sodium']); if(na){label.salt=Number(na.arr[0])*2.5/1000;f.labelProvenance.salt={status:na.arr[2]||'available',reliability:na.arr[1],sources:na.arr[3]||[],grade:na.grade,warning:na.warning,canonicalId:na.id,basis:'100g',method:'sodium-to-salt',quarantined:na.grade==='D'||/quarantin|conflict/i.test(String(na.arr[2])+' '+na.warning)};} }
+  f.masterMacroEvidenceV85={version:1,fields:Object.fromEntries(Object.entries(macro).map(([field,ids])=>[field,{numeric:ids.some(id=>Array.isArray(detail?.n?.[id])),nd:ids.filter(id=>Array.isArray(detail?.nd?.[id])).map(id=>({id,status:String(detail.nd[id][0]||'unknown')}))}]))};
   f.label=label;
   for(const [display,spec] of Object.entries(MASTER_MICRO_SPECS)){
     const p=masterPick(detail,spec.ids);

@@ -58,3 +58,7 @@
 .coach-v84-missing small{display:block;margin-top:8px}
 .coach-v84-manual-source{font-size:12px;line-height:1.5}
 .coach-variant-status{font-size:13px;line-height:1.5;padding:10px 12px;border:1px solid #c59b42;border-radius:10px;background:rgba(203,163,66,.08);color:inherit}
+
+.coach-v85-save-blockers{border:1px solid var(--line);border-radius:10px;padding:12px;line-height:1.45;font-size:.95rem;color:var(--ink);background:var(--card)}.coach-v85-save-blockers ul,.coach-v85-nutrient-provenance ul{padding-left:20px;margin:6px 0}.coach-v85-save-blockers li,.coach-v85-nutrient-provenance li{margin:4px 0;overflow-wrap:anywhere}.coach-v85-nutrient-provenance{font-size:.9rem;line-height:1.4}
+
+.coach-v85-ingredient-blocked{border-left:3px solid #b27b32;padding-left:9px}.coach-v85-save-blockers .coach-btn{margin-top:5px;min-height:44px}
