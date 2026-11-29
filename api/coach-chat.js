@@ -83,9 +83,11 @@ function quotaError(res,status,details){
 
 // These request paths are local transactions. A conversational model is not an
 // alternative executor when parsing, matching or persistence fails.
-function requiresLocalMutation(question) {
- const command=Pantry.classify(question);
- return !!(command&&['pantry','shopping','transfer'].includes(command.kind)||Pantry.fallbackTarget(question)||Pantry.contextualRequest(question,[])?.kind==='clarify'&&/^(?:annulla|ripristina|torna indietro)\b/.test(Pantry.norm(question)));
+function requiresLocalMutation(question,history=[]) {
+ const command=Pantry.classify(question),q=Pantry.norm(Pantry.cleanCommand(question));
+ const recent=history.slice(-6).some(m=>m?.role==='user'&&/\b(?:dispensa|scorte|spesa)\b/.test(Pantry.norm(m.content))&&!/\b(?:ricett\w*|diario|menu)\b/.test(Pantry.norm(m.content)));
+ const follow=recent&&!/\b(?:ricett\w*|diario|menu|kcal|calorie)\b/.test(q)&&/^(?:togli\w*|rimuov\w*|elimin\w*|cancell\w*|annull\w*|ripeti|rifai|riapplic\w*|ho sbagliato ad annull\w*)\b/.test(q);
+ return !!(follow||command&&['pantry','shopping','transfer'].includes(command.kind)||Pantry.fallbackTarget(question)||Pantry.unresolvedMutation(question,[])||Pantry.contextualRequest(question,[])?.kind==='clarify'&&/^(?:annulla|ripristina|torna indietro|ripeti|rifai|riapplica|ho sbagliato ad annull)\w*\b/.test(q));
 }
 function operationContextV872(value,scopes,consent) {
  if(value===undefined||value===null)return null;
@@ -190,7 +192,7 @@ module.exports=async function handler(req,res){
  }
  const question=String(body.question||'').trim();
  if(!question||question.length>3000)return res.status(400).json({error:'Domanda mancante o troppo lunga'});
- if(requiresLocalMutation(question))return res.status(409).json({code:'COACH_LOCAL_ACTION_REQUIRED',error:'Questa richiesta deve preparare una modifica locale da confermare. Nessuna modifica è stata applicata. Riprova dal Coach aggiornato.',localOnly:true,providerCalls:[],usage:{totalTokens:0,promptTokens:0,completionTokens:0,cachedTokens:0},usageComplete:true});
+ if(requiresLocalMutation(question,Array.isArray(body.history)?body.history.slice(-10):[]))return res.status(409).json({code:'COACH_LOCAL_ACTION_REQUIRED',error:'Questa richiesta deve preparare una modifica locale da confermare. Nessuna modifica è stata applicata. Riprova dal Coach aggiornato.',localOnly:true,providerCalls:[],usage:{totalTokens:0,promptTokens:0,completionTokens:0,cachedTokens:0},usageComplete:true});
  const history=(Array.isArray(body.history)?body.history:[]).slice(-10)
   .filter(x=>x&&['user','assistant'].includes(x.role)&&typeof x.content==='string')
   .map(x=>({role:x.role,content:x.content.slice(0,modernHistoryLimit(body))}));

@@ -6,7 +6,7 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
 const {setup,wait,until}=require('./dom-v73.cjs');
 const APP=path.resolve(__dirname,'..');
 const copy=x=>JSON.parse(JSON.stringify(x));
-const report={version:'8.7.3',generatedAt:new Date().toISOString(),scope:'Actual React application, bundled master database, UI confirmations, local persistence and reload; mocked remote responses only.',checks:[],limitations:['Does not verify live AI quality, account quotas or deployed configuration.','Does not verify service-worker lifecycle, actual device layout, image codecs or camera.']};
+const report={version:'8.7.4',generatedAt:new Date().toISOString(),scope:'Actual React application, bundled master database, UI confirmations, local persistence and reload; mocked remote responses only.',checks:[],limitations:['Does not verify live AI quality, account quotas or deployed configuration.','Does not verify service-worker lifecycle, actual device layout, image codecs or camera.']};
 const apps=[];
 async function fixture(saved=null){
   // The shared harness normally seeds a demonstration pantry. Override only
@@ -196,6 +196,14 @@ const modes=p=>copy(p.payload.changes.map(x=>x.mode));
     await a.send('Aggiungi alla lista della spesa 1 kg di farina 00, 200 g di burro e 1 litro di latte.');const butter=a.proposal().payload.changes[1].foodId;await a.apply();await a.send('Ho comprato tutto tranne il burro e ho comprato solo 500 g di farina.');assert.equal(a.proposal().payload.kind,'transfer');assert.equal(a.grams(flour),200);await a.apply();assert.equal(a.grams(flour),700);assert.equal(a.grams(milk),1545);assert.equal(a.grams(butter),undefined);
     await a.send('Cosa mi manca ancora da comprare?');assert.equal(a.last().cards[0].kind,'shopping');assert.match(a.last().content,/Burro: 200 g/i);assert.match(a.last().content,/Farina.*500 g/i);await a.send('Ho comprato anche i 500 g di farina rimanenti.');await a.apply();assert.equal(a.grams(flour),1200);await a.send('Ho già trasferito la farina nella dispensa?');assert.match(a.last().content,/tutta la quantità/);assert.equal(a.modelApi().length,0);
   });
+  await suite('V874 exact quantifier, typo, count and redo with verified UI receipts',async()=>{
+    const a=await fixture();await a.send('Aggiungi alla mia dispensa 6 uova e 200 g di cioccolato fondente.');const [egg,choc]=a.proposal().payload.changes.map(x=>x.foodId);await a.apply();await a.send('Ho utilizzato 2 uova.');await a.apply();assert.equal(a.grams(egg),200);
+    await a.send('Ma quante uova ho in dispensa proprio il numero non i grammi');assert.match(a.last().content,/4 pezzi/);assert.equal(a.last().localOnly,true);
+    await a.send('Togli dalla dispensa il cioccolato fondente e tutte le uova.');assert.deepEqual(modes(a.proposal()),['remove','remove']);await a.apply();assert.equal(a.grams(egg),undefined);assert.equal(a.grams(choc),undefined);
+    await a.send('Aggiungi 500 g di riso alla dispensa.');const raw=a.proposal().payload.changes[0].foodId;await a.apply();await a.send('Aggiungi anche 200 g di riso cotto.');const cooked=a.proposal().payload.changes[0].foodId;await a.apply();await a.send("Annulla l'ultima modifica alla dispensa.");const card=a.q('[aria-label="Conferma annullamento"]');a.button('Conferma annullamento',card).click();await until(()=>a.last().undoRequestV872.status==='applied'||a.q('.coach-error',card),'Undo confirmation settles',15000);assert.equal(a.grams(cooked),undefined);
+    await a.send('Ho sbagliato ad annullarla ripeti l ultima azione');assert.equal(a.proposal().payload.changes[0].foodId,cooked);assert.equal(a.grams(cooked),undefined);await a.apply({double:true});assert.equal(a.grams(cooked),200);assert.equal(a.grams(raw),500);
+    await a.send('Aggiungi alla dispensa 2 uova');await a.apply();await a.send('Ok allora ora togli tute le uova');assert.equal(a.proposal().payload.changes[0].foodId,egg);await a.apply();assert.equal(a.grams(egg),undefined);assert.equal(a.modelApi().length,0);
+  });
   await suite('Failed storage writes leave pantry unchanged and cannot display applied success',async()=>{
     const a=await fixture();await a.send('Aggiungi alla dispensa 500 g di farina 00');const flour=a.proposal().payload.changes[0].foodId;await a.apply();
     await a.send('Togli dalla dispensa 100 g di farina');const p=a.proposal(),before=a.w.NutriTraceEnvironment.storage.getItem('nutritrace_profile_v23');
@@ -248,7 +256,7 @@ const modes=p=>copy(p.payload.changes.map(x=>x.mode));
     assert.ok(!a.all('button',modal).some(x=>/^Verifica(?:\s|$)/.test(x.textContent.trim())));
     assert.ok(a.api().every(x=>x.body?.usageOnly===true),'Only a counter read is allowed');
     assert.ok(!a.api().some(x=>x.body?.probeV871));
-    assert.equal(a.q('[data-coach-version]',modal)?.textContent,'Coach V8.7.3');
+    assert.equal(a.q('[data-coach-version]',modal)?.textContent,'Coach V8.7.4');
   });
   report.errors=apps.flatMap(a=>a.errors);report.warnings=[...new Set(apps.flatMap(a=>a.warnings))];
   report.status=report.checks.some(c=>c.status==='FAIL')||report.errors.length?'FAIL':'PASS';

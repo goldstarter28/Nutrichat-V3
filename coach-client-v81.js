@@ -66,7 +66,28 @@ function operationalContext(messages,snapshot,question,scopes={}){
  while(JSON.stringify(result).length>4000&&current.pantry.length){current.pantry.pop();current.partial=true;}
  return result;
 }
+function stockReply(question,messages,snapshot){
+ const q=clean(question).replace(/[^a-z0-9 ]/g,' ').replace(/ +/g,' ').trim();
+ const recentInventory=(messages||[]).slice(-8).some(m=>m.role==='assistant'&&(m.actions||[]).some(a=>a.operation==='pantry_command_v86')||m.role==='user'&&/\b(?:dispensa|scorte)\b/.test(clean(m.content)));
+ const correction=recentInventory&&q.match(/^no (?:intendevo|intenedevo|intendo) (?:del|della|delle|il|la|le) (.+)$/);
+ const match=q.match(/^(?:ma |e |anche )?(?:quant[ei]|quant[oa]|quanti pezzi di) (.+?) (?:ho|mi restano|sono rimast[ei]|ci sono)(?: (?:in|nella) dispensa)?(?: .*)?$/),follow=/^(?:ma |e )?(?:sono tutt[ei]|anche il riso cotto)(?: (.*))?$/.exec(q);
+ let name=match?.[1]||follow?.[1]||correction?.[1];if(!name&&recentInventory&&q==='anche il riso cotto')name='riso cotto';if(!name)return null;
+ if(correction)return 'Intendi '+name+'? Controlla l’eventuale proposta già preparata; se vuoi ripeterla o modificarla, indica l’operazione e la quantità. Nessuna nuova modifica eseguita.';
+ name=name.replace(/^(?:le|la|il|lo|i|gli) /,'').replace(/^uovo$/,'uova');
+ const rows=snapshot?.profile?.plannerV72?.pantry||[],foods=snapshot?.foods||[],aliases=snapshot?.profile?.coachFoodAliasesV871||[];
+ const equiv=v=>clean(v).replace(/[^a-z0-9 ]/g,' ').replace(/ +/g,' ').trim().replace(/^uovo$/,'uova');const variants=name==='uova'?['uova','egg raw','egg']:name==='riso cotto'?['riso cotto','rice boiled','rice cooked']: [name];
+ const hits=rows.filter(row=>{const f=foods.find(f=>f.id===row.foodId);return [row.name,f?.name,f?.officialName,...(f?.aliases||[]),...(aliases.find(a=>a.foodId===row.foodId)?.names||[])].some(n=>variants.includes(equiv(n)));});
+ const explicit=/\bdispensa\b/.test(q)||recentInventory&&(/\b(?:numero|pezzi|grammi)\b/.test(q)||q==='anche il riso cotto'||!!follow);if(!explicit)return null;
+ if(!hits.length)return 'Non risulta '+name+' nella dispensa attuale. Nessuna modifica eseguita.';if(hits.length!==1)return 'Ci sono più voci compatibili con '+name+'. Specifica quale alimento intendi.';
+ const row=hits[0];if(typeof row.grams!=='number')return 'La quantità di '+name+' non è registrata.';
+ const fmt=x=>x.toLocaleString('it-IT',{maximumFractionDigits:2});
+ let count=null,last=null;for(const m of messages||[])for(const a of m.actions||[]){if(a.status!=='applied'||a.result?.verified!==true||a.payload?.kind!=='pantry')continue;for(const c of a.payload.changes||[]){if(c.foodId!==row.foodId)continue;const r=a.result.changes?.find(x=>x.foodId===c.foodId);if(!r){count=null;last=null;continue;}const n=c.countV874;if(c.mode==='remove'){count=0;last=null;continue;}if(!Number.isFinite(n)||n<=0){count=null;last=r.afterGrams;continue;}if(c.mode==='set'||c.mode==='add'&&r.beforeGrams===null)count=n;else if(count!==null&&last===r.beforeGrams)count+=c.mode==='subtract'?-n:n;else count=null;last=r.afterGrams;}}
+ if(last===row.grams&&count!==null&&count>=0&&!/\b(?:grammi|peso)\b/.test(q.replace(/non i grammi/g,'')))return '**'+name+': '+fmt(count)+' pezzi** ('+fmt(row.grams)+' g registrati). Numero ricostruito dalle operazioni confermate in questa conversazione.';
+ if(name==='uova')return '**Circa '+fmt(row.grams/50)+' uova** ('+fmt(row.grams)+' g registrati, assumendo 50 g edibili per uovo). Il numero esatto non è verificabile dai dati disponibili.';
+ return '**'+name+': '+fmt(row.grams)+' g** nella dispensa attuale. Il numero di pezzi non è verificabile se non è stato registrato.';
+}
 function operationalReply(question,messages,snapshot){
+ const stock=stockReply(question,messages,snapshot);if(stock)return stock;
  const q=clean(question).replace(/[’']/g,' '),events=operationalEvents(messages);
  const list=snapshot?.profile?.shoppingV73,pantry=snapshot?.profile?.plannerV72?.pantry||[];
  const transfer=q.match(/^(?:ho|hai) (?:gia )?trasferito (.+?) (?:nella|in) dispensa[?!.]*$/);
@@ -123,7 +144,11 @@ function joinedAttachments(items){
 }
 // Retain the explanation the user asked for. The old UI replaced the entire
 // answer with a table and procedure, discarding the assessment before it.
-function recipeAnswer(answer,draft,{unverified=false}={}){
+function quantitativeRecipe(question){const q=clean(question);return /\b(?:ricett\w*|brownie|tort\w*|impast\w*)\b/.test(q)&&/\b(?:variant\w*|ridurr\w*|meno caloric\w*|piu legger\w*)\b/.test(q)&&/\b(?:calori\w*|kcal|energi\w*)\b/.test(q);}
+function inlineRecipe(question){const q=String(question||'');if(!quantitativeRecipe(q))return null;const start=q.match(/\b(?:con|ingredienti\s*:)\s+(?=\d)/i);if(!start)return null;const text=q.slice(start.index+start[0].length).split(/(?<!\d)\.(?!\d)|[!?;]|\.\s+(?=[A-ZÀÈÉÌÒÙ])|\n/)[0];const rows=text.split(/,\s+(?=\d)|\s+e\s+(?=\d)/);if(rows.length<3||rows.length>40||rows.some(r=>!/^\d+(?:[.,]\d+)?\s*(?:(?:g|gr|kg|ml|l|grammi|etti)\s+[^,]+|uov[ao](?:\s+\w+)?)$/i.test(r.trim())))return null;return rows.map(r=>r.trim()).join('\n');}
+function recipeComparison(original,variant){const a=original?.computed,b=variant?.computed,valid=c=>c&&!c.partial&&Number.isFinite(c.kcal)&&c.kcal>=0&&Number.isFinite(c.mass)&&c.mass>0;if(!valid(a)||!valid(b)||a.kcal<=0)return null;const fmt=x=>x.toLocaleString('it-IT',{maximumFractionDigits:2}),delta=(x,y)=>100*(x-y)/x;const lines=['**Confronto calcolato dai dati delle schede**','- Intera ricetta: '+fmt(a.kcal)+' → '+fmt(b.kcal)+' kcal (riduzione '+fmt(delta(a.kcal,b.kcal))+'%).','- Massa: '+fmt(a.mass)+' → '+fmt(b.mass)+' g'+(a.estimated||b.estimated?' (resa stimata).':'.')];if(a.estimated===b.estimated){lines.push('- Per 100 g '+(a.estimated?'di resa stimata':'di resa registrata')+': '+fmt(a.kcal*100/a.mass)+' → '+fmt(b.kcal*100/b.mass)+' kcal (riduzione '+fmt(delta(a.kcal/a.mass,b.kcal/b.mass))+'%).');}else lines.push('- Confronto per 100 g non omogeneo: una delle rese è stimata.');if(original.servings>0&&original.servings===variant.servings)lines.push('- A parità di '+original.servings+' porzioni: '+fmt(a.kcal/original.servings)+' → '+fmt(b.kcal/variant.servings)+' kcal per porzione.');else lines.push('- Porzioni non confrontabili senza lo stesso numero di porzioni.');return lines.join('\n');}
+
+function recipeAnswer(answer,draft,{unverified=false,quantitative=false}={}){
  const lines=String(answer||'').split(/\r?\n/),out=[];let table=false,keep=[];
  const cleanCell=v=>String(v??'').replace(/[|\r\n]/g,' ').trim();
  const split=line=>line.trim().replace(/^\|/,'').replace(/\|$/,'').split('|').map(v=>v.trim());
@@ -138,6 +163,7 @@ function recipeAnswer(answer,draft,{unverified=false}={}){
   }
   if(table){if(line.includes('|')&&line.trim()){if(keep.length){const row=split(line);out.push('| '+keep.map(j=>safeCell(row[j]||'')).join(' | ')+' |');}continue;}table=false;keep=[];}
   if(/^(?:porzioni(?: originali| proposte| variante)?|fette|totale (?:massa|stimato|kcal|calorie)|valori nutrizionali|calorie per|energia|proteine|carboidrati|grassi|fibre|zuccheri)\b/i.test(plain)&&/\d/.test(plain))continue;
+  if(quantitative&&(/\b(?:obiettivo|target|riduzione|risparmio|diminuzione|meno caloric\w*|calorie|kcal|energi\w*)\b/i.test(plain)&&(/\d[^\n]*%/.test(plain)||/\b(?:raggiunt\w*|superat\w*|supera|rispettat\w*|raggiunge|soddisfa|mantiene)\b/i.test(plain))))continue;
   if(/\d/.test(plain)&&(/\b(?:kcal|calorie|kilocalorie)\b/i.test(plain)||/\d[^\n]*%[^\n]*(?:caloric|legger)|(?:caloric|legger)[^\n]*\d[^\n]*%/i.test(plain)))continue;
   out.push(line);
  }
@@ -179,5 +205,5 @@ function attemptsLabel(row){
  if(row.providerAttempts!=null){const total=n(row.providerAttempts)+n(row.historicalUsageReports);return (row.attemptsComplete===false?'≥ ':'')+total;}
  return row.calls>0?'≥ '+row.calls:'—';
 }
-return {observedLimits,shoppingReply,genericQuestion,localReply,recipeContext,historyMessages,operationalEvents,inventoryFacts,operationalContext,operationalReply,actionMessage,hasAttachmentContext,directAttachmentQuestion,joinedAttachments,recipeAnswer,responseStatus,traceStats,dailyProviders,usageBreakdown,attemptsLabel,deliveryState};
+return {inlineRecipe,quantitativeRecipe,recipeComparison,stockReply,observedLimits,shoppingReply,genericQuestion,localReply,recipeContext,historyMessages,operationalEvents,inventoryFacts,operationalContext,operationalReply,actionMessage,hasAttachmentContext,directAttachmentQuestion,joinedAttachments,recipeAnswer,responseStatus,traceStats,dailyProviders,usageBreakdown,attemptsLabel,deliveryState};
 });

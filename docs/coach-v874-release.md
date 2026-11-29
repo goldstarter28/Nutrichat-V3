@@ -1,0 +1,19 @@
+# NutriTrace Coach V8.7.4
+
+Base: V8.7.3 FixFinale, branch `fix/coach-v86-pantry-achievements`.
+
+## Modifiche
+- Quantificatori `tutte le`, `tutto il` e variante con refuso `tute le` normalizzati prima della ricerca; prefissi conversazionali `ok allora ora` riconosciuti. Rimozione multipla atomica; nome ignoto blocca l'intero batch.
+- Rilevamento di intenti operativi non risolti: chiarimento locale invece di risposta generica. Difesa aggiuntiva lato API per client precedenti con contesto disponibile. Le conferme in prima/seconda persona e frammenti di ricevuta in forma passiva vengono filtrati; testo AI distinto visivamente dalle schede e dalle ricevute. Non è una garanzia formale contro ogni possibile formulazione linguistica; solo le ricevute strutturate attestano un salvataggio.
+- Redo limitato all'ultima operazione dispensa effettivamente annullata nella conversazione: nuova proposta, controllo revisione originale, identità/quantità/modalità coincidenti, conferma atomica e idempotente. Se sono intervenute altre modifiche oppure manca la ricevuta, non ripete. Non ripete automaticamente trasferimenti della spesa o operazioni di altre conversazioni.
+- Le quantità in pezzi esplicite sono conservate nelle azioni del Coach (`countV874`), ricostruite dalle ricevute verificabili della conversazione; il peso viene mantenuto come misura canonica. Quando manca la provenienza del conteggio, le uova sono indicate come stima, gli altri alimenti come grammi registrati. Nessuna migrazione che inventi pezzi per dati storici; non è un nuovo inventario globale persistente in doppia unità. Le conversioni di volume restano quelle esistenti, dichiarate come stime dove applicabile.
+- Letture locali per domande sul numero di uova e follow-up pertinenti. Correzioni contestuali non univoche chiarite senza scrittura.
+- Le richieste quantitative di variante con elenco inline di ingredienti possono recuperare l'originale nel parser esistente, incluso il testo esatto del brownie. Restano i controlli di completezza/compatibilità del database e le schede di revisione. Risposte prive di una variante verificabile non dichiarano raggiunto l'obiettivo calorico; confronto aritmetico dai dati completi delle schede, con calorie totali, resa e calorie/100 g su basi omogenee; porzioni confrontate solo a parità di numero. Se mancano dati, nessun totale certificato. Non è un verificatore universale di qualunque formula generata dal modello.
+- Prompt scientifico su TEF, sensibilità insulinica circadiana e termogenesi adattativa, senza ampliare i permessi o la lista provider. Limiti prompt e clausola OCR precedenti preservati. La qualità scientifica e culinaria del testo generativo rimane da verificare sui provider effettivi.
+- Versione Coach e cache service worker aggiornate.
+
+## Verifiche
+34/34 test locali eseguiti: 22 regressioni preesistenti (V872/V873) e 12 V874, compreso l'adattatore transazionale reale con archivio precaricato e storage/normalizzazione in memoria. 3 ulteriori test di integrazione sono forniti per il repository completo (risolutore/catalogo, parser reale e API). Il test React/jsdom è stato esteso e la sintassi verificata ma non eseguito qui, perché il repository completo non è montato. Il manifest obbliga a verificare la suite Node completa (almeno 799 test, senza errori/salti) prima dello staging; rollback se fallisce. Non sono state effettuate chiamate a provider o Redis reali né commit/push/deploy. Nessuna modifica ai dati reali dell'utente.
+
+## Prova manuale
+In Preview: testare rimozione multipla, refuso, conteggio 6−2, riso cotto applicato/annullato/ripetuto, conferma doppia, variante brownie con confronto verificato. Non ripetere l'intera conversazione precedente se lo stato iniziale non è controllato. Verificare anche la fotografia, non presente nell'ultimo JSON. Non eseguire merge su main prima della verifica Preview.
