@@ -1,6 +1,6 @@
 /* V8.1: food identity and quantities from the local catalogue. No model calls or nutrition fabrication. */
 (function(root,factory){const api=factory(root);if(typeof module==='object'&&module.exports)module.exports=api;root.NutriTraceCoachFoodResolverV81=api;})(typeof window!=='undefined'?window:globalThis,function(root){'use strict';
-const norm=v=>String(v??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[’']/g,' ').replace(/[^a-z0-9%]+/g,' ').trim();
+const norm=v=>String(v??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/(\d)\s+%/g,'$1%').replace(/[’']/g,' ').replace(/[^a-z0-9%]+/g,' ').trim();
 const tidy=v=>String(v??'').replace(/[\u00a0\u202f]/g,' ').replace(/\s+/g,' ').trim();
 const fractions={'½':'1/2','¼':'1/4','¾':'3/4','⅓':'1/3','⅔':'2/3','⅛':'1/8','⅜':'3/8','⅝':'5/8','⅞':'7/8'};
 const normalizedQuantity=v=>tidy(v).replace(/[⁄∕]/g,'/').replace(/[½¼¾⅓⅔⅛⅜⅝⅞]/g,x=>fractions[x]);
@@ -12,7 +12,7 @@ function count(v){const s=normalizedQuantity(v).toLowerCase();if(Object.hasOwn(w
 function quantity(v,{bare=false}={}){const s=normalizedQuantity(v),m=new RegExp('^('+amount+')\\s*('+unit+')?(?:\\s*\\([^)]*\\))?$','i').exec(s);if(!m||!m[2]&&!bare)return null;const n=count(m[1]),u=(m[2]||'g').toLowerCase();if(!n)return null;const grams=/^(?:kg|chilogramm)/.test(u)?n*1000:/^(?:g|gr|gramm)/.test(u)?n:null;if(grams!==null&&grams>10000)return null;return {grams,raw:s,estimate:false,...(grams===null?{volumeMl:n*(/^(?:l|litr)/.test(u)?1000:/^(?:dl|decilitr)/.test(u)?100:/^(?:cl|centilitr)/.test(u)?10:1)}:{})};}
 // Remove handling instructions and secondary quantities, while retaining food states/grades/allergens.
 function ingredientName(v){return tidy(v).replace(/\(([^()]*)\)/g,(whole,inside)=>{
- const s=norm(inside);return /^(?:a temperatura ambiente|at room temperature|circa |ca |\d)/.test(s)||/^(?:pulit[aeio]|sbucciat[aeio]|parte edibile|peso netto|edibil[ei])$/.test(s)?'':whole;
+ const s=norm(inside);if(/\d\s*%/.test(inside)||/\b(?:tipo|type)\s*\d/.test(s))return whole;return /^(?:a temperatura ambiente|at room temperature|circa |ca |\d)/.test(s)||/^(?:pulit[aeio]|sbucciat[aeio]|parte edibile|peso netto|edibil[ei])$/.test(s)?'':whole;
  }).replace(/\b(?:a temperatura ambiente|at room temperature)\b/gi,'').replace(/\s+/g,' ').trim();}
 function parseLine(v){const originalLine=tidy(v),s=normalizedQuantity(originalLine).replace(/^[-*•]\s*/,'');let name='',q=null;
  const edible=[...s.matchAll(/\(([^()]*)\)/g)].map(m=>m[1]).filter(x=>/\b(?:pulit[aeio]|sbucciat[aeio]|edibil[ei]|nett[oa])\b/i.test(x)).map(x=>{const m=new RegExp('('+amount+')\\s*('+unit+')\\b','i').exec(x);return m?quantity(m[1]+' '+m[2]):null;}).find(x=>x?.grams>0);
@@ -50,13 +50,55 @@ const attributes=[
 ];
 const tokenKeys=new Map();for(const attr of attributes)attr.groups.forEach((group,i)=>group.filter(x=>!x.includes(' ')&&!x.includes('%')).forEach(x=>tokenKeys.set(stem(x),'@'+attr.key+i)));
 // Nutrient labels qualify a percentage; translations must not hide an otherwise exact identity.
-const nutrientTokenKeys=new Map([['grass','@fat-label'],['lipid','@fat-label'],['fat','@fat-label']]);
+const nutrientTokenKeys=new Map([['grass','@fat-label'],['lipid','@fat-label'],['fat','@fat-label'],['fett','@fat-label']]);
 const tokenKey=t=>nutrientTokenKeys.get(stem(t))||tokenKeys.get(stem(t))||stem(t);
 const has=(s,p)=>s===p||s.startsWith(p+' ')||s.endsWith(' '+p)||s.includes(' '+p+' ');
 const flagCache=new Map();
 function flags(v){let s=norm(v);if(flagCache.has(s))return flagCache.get(s);const out={};for(const a of attributes){const matches=a.groups.flatMap((g,i)=>g.filter(p=>has(s,p)||p.split(' ').length===2&&p.split(' ').every(w=>!stop.has(w)&&!['non','senza','without','no','with','in'].includes(w)&&has(s,w))).map(p=>({i,p}))).sort((a,b)=>b.p.length-a.p.length);if(matches.length)out[a.key]=matches[0].i;}if(out.cooking!==undefined&&out.state===undefined)out.state=0;if(flagCache.size>=12000)flagCache.delete(flagCache.keys().next().value);flagCache.set(s,out);return out;}
-function compound(v){return /\+|\boppure\b|\bo\s+[a-zà-ÿ][a-zà-ÿ0-9]*\b/i.test(v)||/\b\d+\s+[^,]+\s+e\s+\d+\b/.test(v);}
+function compound(v){return /\+|(?:^|[^\p{L}\p{N}])(?:oppure|o)\s+\p{L}/iu.test(v)||/\b\d+\s+[^,]+\s+e\s+\d+\b/.test(v);}
 function candidateText(c){return [c?.name,c?.name_en,c?.officialName].filter(Boolean).join(' ');}
+// Spelling overlap is a search hint, not proof of an ingredient's identity.
+// Accent folding turns Portuguese «cação» (a fish) into cacao: retain original
+// spellings for family evidence and category metadata as a contradiction check.
+const identityText=v=>String(v??'').normalize('NFC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+function categoryConflict(c,family){
+ const category=norm(c?.category||c?.masterCategory||'');
+ return ['cocoa','pasta','rice'].includes(family)&&/\b(?:fish|fishes|seafood|peixe|peixes|pesce|pesci|meat|carne|carnes|poultry|mixed dishes|prepared dishes)\b/.test(category);
+}
+function plainStaple(name){
+ const ts=tokens(name);if(/^(?:raw|dry|boiled|cooked)$/.test(ts[0])&&['pasta','riso','rice'].includes(ts[1]))ts.push(ts.shift());const head=ts[0];if(!['pasta','riso','rice'].includes(head))return null;
+ const vocabulary=new Set((head==='pasta'?'pasta semola grano duro durum wheat flour':'riso rice bianco brillato polished').split(' '));
+ for(const word of 'bianca bianco white plain regular normale comune classica gialla giallo quella piu crudo cruda raw secco secca dry dried cotto cotta bollito bollita lessato lessata cooked boiled acqua water distilled distillata no salt sale senza aggiunta salted unsalted drained scolato scolata sgocciolato sgocciolata'.split(' '))vocabulary.add(word);
+ if(ts.some(t=>!vocabulary.has(t)))return null;
+ const cooked=ts.some(t=>/^(?:cotto|cotta|bollito|bollita|lessato|lessata|cooked|boiled)$/.test(t));
+ const raw=ts.some(t=>/^(?:crudo|cruda|raw)$/.test(t));
+ if(cooked&&raw)return null;
+ return {family:head==='pasta'?'pasta':'rice',state:cooked?'cooked':'raw',...(ts.some(t=>t==='semola'||t==='durum')?{grain:'durum'}:{})};
+}
+function stapleCandidate(name,c){
+ const requested=plainStaple(name);if(!requested||categoryConflict(c,requested.family))return false;
+ const names=[c?.name,c?.name_en,c?.officialName].filter(Boolean),profiles=names.map(plainStaple).filter(Boolean);
+ // Loose aliases cannot overrule the official product or its preparation state.
+ if(!profiles.length||profiles.some(p=>p.family!==requested.family||p.state!==requested.state))return false;
+ if(requested.grain&&!profiles.some(p=>p.grain===requested.grain))return false;
+ return names.every(n=>!!plainStaple(n));
+}
+function selectStaple(name,rows){
+ const requested=plainStaple(name);if(!requested)return null;
+ const hits=new Map();for(const row of rows||[]){if(row.relatedOnly||!stapleCandidate(name,row))continue;const id=row.foodId||row.id;if(id)hits.set(id,row);}
+ if(hits.size===1)return [...hits.values()][0];
+ const exact=[...hits.values()].filter(row=>[row.name,row.name_en,row.officialName].some(n=>norm(n)===norm(name)));
+ if(exact.length===1)return exact[0];
+ const canonical=requested.family==='pasta'?(requested.state==='raw'?'pasta raw':'pasta plain cooked'):(requested.state==='raw'?'rice polished raw':'rice boiled');
+ const defaults=[...hits.values()].filter(row=>[row.name,row.name_en,row.officialName].some(n=>norm(n)===canonical));
+ return defaults.length===1?defaults[0]:null;
+}
+function cocoaPowder(name){return /^(?:cacao|cocoa|kakao)(?: (?:amaro|bitter|powder|polvere|in|senza|zucchero|zuccheri|unsweetened))*$/.test(identityText(name));}
+function cocoaCandidate(c){
+ if(categoryConflict(c,'cocoa'))return false;
+ const text=identityText(candidateText(c));
+ return /\b(?:cacao|cocoa|kakao)\b/.test(text)&&/\b(?:powder|polvere)\b/.test(text)&&!/\b(?:beverage|drink|bevanda|milk|latte|baby|instant|butter|burro|beans|chicchi|mass|massa|sweetened|zuccherato|zuccherata|cake|torta|biscuit|cookie|balls|porridge|meringue|nesquik)\b/.test(text)&&!/\b(?:with sugar|con zucchero)\b/.test(text);
+}
 // Names of distinct cultured products are identity constraints, not nutritional synonyms.
 // Apply the same constraint to local matching, cached choices and semantic suggestions.
 const culturedProducts=[['yogurt','yoghurt','yogourt','jogurt'],['skyr'],['kefir','kefyr'],['quark','quarg']];
@@ -65,7 +107,13 @@ function culturedProduct(v){const s=norm(v),found=culturedProducts.map((words,i)
 function family(v){const q=norm(v);if(/\b(?:baking powder|raising agent|lievito (?:chimico|istantaneo|in polvere|per dolci)|levure chimique|backpulver)\b/.test(q))return 'chemical-leavener';if(/\b(?:baking soda|bicarbonat\w*|sodium hydrogen carbonate)\b/.test(q))return 'bicarbonate';if(/\b(?:yeast|lievito di birra|lievito fresco|lievito secco|lievito alimentare)\b/.test(q))return 'yeast';if(/\b(?:panna|cream|creme)\b/.test(q)&&/\b(?:da montare|liquid\w*|whipping cream|heavy cream|cream whipping|creme fraiche liquide|panna fresca)\b/.test(q))return 'liquid-cream';return '';}
 function familyCompatible(name,c){const f=family(name),q=norm(candidateText(c));if(f==='chemical-leavener')return family(q)==='chemical-leavener'&&!/\b(?:soda|bicarbonat\w*|yeast|dough|pastry|cake|low sodium|reduced sodium|iposodic\w*)\b/.test(q);if(f==='bicarbonate')return family(q)==='bicarbonate';if(f==='yeast')return family(q)==='yeast'&&!/\b(?:dough|cake|pudding|pastry)\b/.test(q);if(f==='liquid-cream')return /\b(?:panna|cream|creme)\b/.test(q)&&!/\b(?:whipped|montata|montato|sweetened|zuccherat\w*|ice cream|gelato|sour cream|panna acida|cream cheese|formaggio|powder|polvere|sauce|salsa|soup|zuppa|biscuit|cake|chocolate|cioccolato|yogurt|yoghurt)\b/.test(q)&&(/\b(?:whipping|heavy|liquid\w*|fresc\w*|da montare|double cream|cream double|cream 30|cream 35|cream 36|cream 38|cream 40)\b/.test(q)||/^(?:cream|panna)(?:\s+(?:milk|latte|pasteurized|pastorizzata|uht|fresh|fresca|fluid|liquid))*$/.test(q));return true;}
 function compatible(name,c,{queries=[],strict=false}={}){
- if(!c||!c.id||!c.name||compound(name)||!familyCompatible(name,c))return false;const q={...flags(name)},t={...flags(candidateText(c))};if(family(name)==='chemical-leavener'){delete q.form;delete t.form;}
+ name=ingredientName(name);
+ if(!c||!c.id||!c.name||compound(name)||!familyCompatible(name,c))return false;
+ const staple=plainStaple(name);if(staple&&!stapleCandidate(name,c))return false;
+ const cocoa=cocoaPowder(name);if(cocoa&&!cocoaCandidate(c))return false;
+ const q={...flags(name)},t={...flags(candidateText(c))};if(family(name)==='chemical-leavener'){delete q.form;delete t.form;}
+ if(staple){q.state=staple.state==='cooked'?0:1;delete q.dryness;delete t.dryness;}
+ if(cocoa){q.form=0;delete q.sugar;delete t.sugar;}
  const product=culturedProduct(name);if(product===-2||product>=0&&culturedProduct(candidateText(c))!==product)return false;
  for(const [k,v] of Object.entries(q)){if(t[k]!==undefined&&t[k]!==v)return false;if(strict&&(['grain','form','cooking','medium','drain','sodium','sugar'].includes(k)||['state','dryness','packing'].includes(k)&&v===0||k==='fat'&&v!==2||k==='part'&&v!==2)&&t[k]===undefined)return false;}
  // An unqualified ingredient must not become a concentrate, isolated part, cooked/dried food or compound dish.
@@ -86,7 +134,10 @@ function catalogue(c){if(!Array.isArray(c?.index)||!c.index.length)return null;l
  indexes.set(c.index,x);return x;
 }
 function variants(name,c){const cleaned=ingredientName(name),out=[],seen=new Set();function add(text,kind='equivalent'){const n=norm(text);if(!n||seen.has(n))return;seen.add(n);out.push({text:tidy(text),kind});}
- add(cleaned);const culinaryAliases=[[/^maizena(?: amido di mais)?$/i,['amido di mais','corn starch','maize starch']], [/^(?:olio (?:evo|e v o)|evo)$/i,['olio extravergine di oliva','extra virgin olive oil']], [/^fecola$/i,['fecola di patate','potato starch']], [/^ceci (?:lessati|bolliti|cotti)$/i,['ceci cotti','chickpeas boiled','chickpeas cooked']], [/^(?:albumi|albume)(?: d uovo)?$/i,['albume','egg white raw','egg white']]];for(const [re,aliases] of culinaryAliases)if(re.test(norm(cleaned)))for(const alias of aliases)add(alias);if(family(cleaned)==='chemical-leavener'){add('baking powder');add('lievito chimico');add('raising agent');}if(family(cleaned)==='liquid-cream'){add('whipping cream');add('heavy cream');add('panna da montare');add('cream whipping');add('cream','generic');}for(const s of root.NutriTracePortionLearningV731?.searchNames?.(cleaned)||[])add(s);
+ add(cleaned);
+ const staple=plainStaple(cleaned);if(staple){for(const alias of staple.family==='pasta'?(staple.state==='raw'?['Pasta, raw','Pasta di semola','Pasta, dry, regular, raw']:['Pasta, plain, cooked','Pasta cotta']):(staple.state==='raw'?['Rice polished, raw','Riso brillato']:['Rice boiled','Riso cotto']))add(alias);}
+ if(cocoaPowder(cleaned)){add('Cacao amaro, in polvere');add('Cocoa powder, unsweetened');add('Cocoa powder, without sugar');}
+ const culinaryAliases=[[/^maizena(?: amido di mais)?$/i,['amido di mais','corn starch','maize starch']], [/^(?:olio (?:evo|e v o)|evo)$/i,['olio extravergine di oliva','extra virgin olive oil']], [/^fecola$/i,['fecola di patate','potato starch']], [/^ceci (?:lessati|bolliti|cotti)$/i,['ceci cotti','chickpeas boiled','chickpeas cooked']], [/^(?:albumi|albume)(?: d uovo)?$/i,['albume','egg white raw','egg white']]];for(const [re,aliases] of culinaryAliases)if(re.test(norm(cleaned)))for(const alias of aliases)add(alias);if(family(cleaned)==='chemical-leavener'){add('baking powder');add('lievito chimico');add('raising agent');}if(family(cleaned)==='liquid-cream'){add('whipping cream');add('heavy cream');add('panna da montare');add('cream whipping');add('cream','generic');}for(const s of root.NutriTracePortionLearningV731?.searchNames?.(cleaned)||[])add(s);
  const lexical=phrase=>{for(const form of morphology(phrase)){for(const v of c?.lexicon?.variants?.(form,5)||[])add(v);}};
  lexical(cleaned);
  // Purpose/handling suffixes may yield a query, never override an incompatible match.
@@ -105,7 +156,7 @@ function rank(name,c){const index=catalogue(c);if(!index)return [];const vs=vari
    const exact=norm(v.text)===norm(e.names[j]),all=hit===qset.size,head=ct[0]===qhead||qt.length>1&&ct.length<=qt.length+2&&cset.has(qhead)||/^(?:spices|spezie|beverages|bevande)$/.test(nts[0]||'')&&ct[1]===qhead,primary=j<2;
    const extra=nts.filter(t=>!qset.has(tokenKey(t))&&!neutral.has(t));
    const neutralMissing=qt.filter(t=>!cset.has(t)).every(t=>[...neutral].some(w=>tokenKey(w)===t));
-   let score=(exact?500:all?330:hit/qt.length*130)+(head?60:-100)-(extra.length*16)+(primary?15:0)+(v.kind==='generic'?-45:0);
+   let score=(exact?500:all?330:hit/qt.length*130)+(head?60:-100)-(extra.length*16)+(primary?15:0)+(v.kind==='generic'?-45:0)+(primary&&norm(name)===norm(e.names[j])?80:0);
    if(!all&&!neutralMissing)score-=100;
    const safe=(exact||all&&head&&(extra.length===0||qt.length>1&&extra.length<=1))&&primary&&(v.kind!=='generic'||norm(name)===norm(v.text)||tokens(name).filter(t=>!neutral.has(t)&&!stop.has(t)).every(t=>cset.has(tokenKey(t))));
    if(!best||score>best.score)best={score,safe,query:v.text,kind:v.kind,extra:extra.length};
@@ -115,7 +166,7 @@ function rank(name,c){const index=catalogue(c);if(!index)return [];const vs=vari
  out.sort((a,b)=>b.score-a.score||Number(b.safe)-Number(a.safe)||Number(index.byId.get(b.id.slice(3)).row.sc||0)-Number(index.byId.get(a.id.slice(3)).row.sc||0)||String(a.id).localeCompare(String(b.id)));
  return out.slice(0,12);
 }
-function mass(item,candidate,c){if(Number.isFinite(item.grams)&&item.grams>0)return null;const p=parseLine(item.originalLine||item.raw+' '+item.name);if(p.quantityKind==='count'&&p.count>0){const vs=variants(item.name,c).map(v=>norm(v.text)),rows=(c?.portions?.items||[]).filter(x=>x.kind==='natural_unit'&&[x.canonicalName,...(x.aliases||[])].some(n=>vs.includes(norm(n))));
+function mass(item,candidate,c){if(Number.isFinite(item.grams)&&item.grams>0)return null;const p=item.quantityKind==='count'&&Number.isFinite(item.count)?item:parseLine(item.originalLine||item.raw+' '+item.name);if(p.quantityKind==='count'&&p.count>0){const vs=variants(item.name,c).map(v=>norm(v.text)),rows=(c?.portions?.items||[]).filter(x=>x.kind==='natural_unit'&&[x.canonicalName,...(x.aliases||[])].some(n=>vs.includes(norm(n))));
   for(const row of rows){if(!compatible(row.canonicalName,{...candidate,id:candidate.id||'db:portion'}))continue;const aliases=[row.canonicalName,...(row.aliases||[])].map(norm),names=[candidate.name,candidate.name_en].map(norm);if(!names.some(n=>aliases.some(a=>n===a||tokens(n).filter(t=>!neutral.has(t)).every(t=>tokens(a).some(w=>stem(w)===stem(t))))))continue;
    const size=/\b(?:grand[ei]|large)\b/i.test(item.originalLine||'')?'large':/\b(?:piccol[aeio]|small)\b/i.test(item.originalLine||'')?'small':row.defaultSize||'medium',value=row.sizes?.[size];if(!(value?.grams>0)||value.autoApply===false)continue;const grams=Math.round(value.grams*p.count*100)/100;if(grams>10000)continue;return {grams,estimate:true,assumption:p.count+' × '+value.grams+' g edibili, stima del catalogo porzioni ('+(row.source?.name||'riferimento locale')+')',massSource:'catalogue'};
   }
@@ -128,10 +179,10 @@ async function match(item,lookup,{catalog:c}={}){const index=catalogue(c),name=i
  const candidates=rank(name,c);let selected=candidates.find(x=>x.safe&&(index.byId.get(x.id.slice(3)).row.mc>0||index.byId.get(x.id.slice(3)).row.core))||null,assumption='';
  // Existing confirmed catalogue equivalences are stronger than spelling overlap.
  if(!selected){selected=candidates.find(x=>root.NutriTracePortionLearningV731?.equivalent?.(name,x))||null;}if(!selected&&family(name)==='liquid-cream')selected=candidates.find(x=>x.hasNutrition&&familyCompatible(name,x)&&/\b(?:whipping|heavy|liquid\w*|da montare|fresc\w*)\b/.test(norm(candidateText(x))))||null;if(family(name)==='chemical-leavener'||family(name)==='liquid-cream'){for(const candidate of candidates){if(candidate.hasNutrition&&familyCompatible(name,candidate))candidate.safe=true;}if(!selected)selected=candidates.find(x=>x.safe&&x.hasNutrition)||null;}
- if(selected&&(selected.kind==='generic'||selected.extra>0||family(name)==='liquid-cream'))assumption='Riferimento del DB usato per '+name+': '+selected.name+'. Le specifiche non dichiarate restano un’assunzione.';
+ if(selected&&(selected.kind==='generic'||selected.extra>0||family(name)==='liquid-cream'||cocoaPowder(name)||plainStaple(name)))assumption='Riferimento del DB usato per '+name+': '+selected.name+'. Le specifiche non dichiarate restano un’assunzione.';
  if(selected){remember(item,selected,{catalog:c,assumption});const pos=candidates.findIndex(x=>x.id===selected.id);if(pos>0)candidates.unshift(...candidates.splice(pos,1));}
  return {selectedId:selected?.id||'',candidates,assumption,searchName:name,attempts:0,mass:selected?mass(item,selected,c):null};
 }
 function remember(item,candidate,{catalog:c,assumption=''}={}){const index=catalogue(c);if(!index||!/^db:/.test(candidate?.id||''))return false;const id=candidate.id.slice(3);if(!index.byId.has(id)||!compatible(item.name,candidate))return false;if(index.cache.size>=400)index.cache.delete(index.cache.keys().next().value);index.cache.set(norm(ingredientName(item.name)),{id,assumption:tidy(assumption).slice(0,220)});return true;}
-return {norm,normalizedQuantity,quantity,ingredientName,parseLine,compatible,compound,variants,rank,match,mass,remember,revision};
+return {norm,normalizedQuantity,quantity,ingredientName,parseLine,plainStaple,stapleCandidate,selectStaple,compatible,compound,variants,rank,match,mass,remember,revision};
 });

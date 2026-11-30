@@ -256,11 +256,11 @@ const modes=p=>copy(p.payload.changes.map(x=>x.mode));
     assert.ok(!a.all('button',modal).some(x=>/^Verifica(?:\s|$)/.test(x.textContent.trim())));
     assert.ok(a.api().every(x=>x.body?.usageOnly===true),'Only a counter read is allowed');
     assert.ok(!a.api().some(x=>x.body?.probeV871));
-    assert.equal(a.q('[data-coach-version]',modal)?.textContent,'Coach V8.7.4');
+    assert.equal(a.q('[data-coach-version]',modal)?.textContent,'Coach V8.9.0');
   });
   report.errors=apps.flatMap(a=>a.errors);report.warnings=[...new Set(apps.flatMap(a=>a.warnings))];
   report.status=report.checks.some(c=>c.status==='FAIL')||report.errors.length?'FAIL':'PASS';
-  fs.mkdirSync(path.join(APP,'docs'),{recursive:true});fs.writeFileSync(path.join(APP,'docs/qa-dom-v872.json'),JSON.stringify(report,null,2));
+  const output=process.env.NUTRITRACE_QA_OUTPUT||path.join(APP,'docs/qa-dom-v872.json');fs.mkdirSync(path.dirname(output),{recursive:true});fs.writeFileSync(output,JSON.stringify(report,null,2));
   for(const a of apps){try{a.w.__qaV872Root?.unmount();a.dom.window.close();}catch{}}
   console.log(JSON.stringify({status:report.status,checks:report.checks.length,failed:report.checks.filter(c=>c.status==='FAIL').length,errors:report.errors.length}));
   if(report.status!=='PASS')process.exitCode=1;
