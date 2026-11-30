@@ -1228,7 +1228,7 @@ function Home(){
   const [entryTimeChoice,setEntryTimeChoice]=useState(undefined);
   const [entryRecentMeal,setEntryRecentMeal]=useState(null),[entryFeedback,setEntryFeedback]=useState('');
   const [quantityLogId,setQuantityLogId]=useState(null),[infoLogId,setInfoLogId]=useState(null);
-  const [quickLimit,setQuickLimit]=useState(20),[qualityIndex73,setQualityIndex73]=useState(null);
+  const [quickLimit,setQuickLimit]=useState(20),[qualityIndex73,setQualityIndex73]=useState(null),[indexRevision90,setIndexRevision90]=useState(0);
   const [wizardSummaryOpen,setWizardSummaryOpen]=useState(false),[favoriteEditor,setFavoriteEditor]=useState(null);
   const [mealPicker,setMealPicker]=useState(null),mealPickerRef=React.useRef(null);
   const [quickSelected,setQuickSelected]=useState(null),[directCapture,setDirectCapture]=useState(null);
@@ -1365,6 +1365,8 @@ useEffect(()=>{
   const [quickAiResult,setQuickAiResult]=useState(null);
   useEffect(()=>{setQuickLimit(20);},[quickQuery]);
   useEffect(()=>{let live=true;fetch('./data/master/quality-v73.json').then(r=>r.ok?r.json():null).then(x=>{if(live&&x?.schema==='nutritrace-quality-v73')setQualityIndex73(x);}).catch(()=>{});return()=>{live=false;};},[]);
+  const indexRequest90=React.useRef(null);
+  useEffect(()=>{const client=window.NutriTraceIndexV90;if(!client||!masterManifest)return;let live=true;if(client.manifestRevision&&client.manifestRevision!==client.revisionOf(masterManifest))client.clear();if(!indexRequest90.current)indexRequest90.current=fetch('./data/derived/nutritrace-index-v90.json').then(r=>r.ok?r.json():null).catch(()=>null);indexRequest90.current.then(bundle=>{if(live){client.register(bundle,masterManifest,{takeOwnership:true});setIndexRevision90(client.revision);}});return()=>{live=false;};},[masterManifest]);
   const [foodLexicon,setFoodLexicon]=useState(null);
   const [candidateBrowserIndex,setCandidateBrowserIndex]=useState(null), [candidatePreview,setCandidatePreview]=useState(null), [candidatePreviewBusy,setCandidatePreviewBusy]=useState(false);
   const [reportMode,setReportMode]=useState('week'), [reportAnchor,setReportAnchor]=useState(dateKey()), [reportFrom,setReportFrom]=useState(dateKey()), [reportTo,setReportTo]=useState(dateKey());
@@ -1375,7 +1377,7 @@ useEffect(()=>{
   const lookup73=React.useRef(null),coachAdapter73=React.useRef(null),coachRecipeLookup737=React.useRef(null);
   coachRecipeLookup737.current=ingredientCandidates;
   lookup73.current={masterIndex,masterManifest,datasets,foodLexicon,standardPortions:appConfig.standardPortions};
-  function qualityBadge73(food){const Q=window.NutriTraceFoodQualityV73;const indexed=food.resultType==='master'&&qualityIndex73&&Q.indexResult?Q.indexResult(qualityIndex73,food.id,masterManifest):null;return h(Q.GradeBadge,indexed?{result:indexed}:{food});}
+  function qualityBadge73(food){const Q=window.NutriTraceFoodQualityV73;const derived=food.resultType==='master'?window.NutriTraceIndexV90?.lookup(food.id,masterManifest):null;const indexed=derived||(food.resultType==='master'&&qualityIndex73&&Q.indexResult?Q.indexResult(qualityIndex73,food.id,masterManifest):null);return h(Q.GradeBadge,indexed?{result:indexed}:{food});}
   if(!coachAdapter73.current)coachAdapter73.current=window.NutriTraceAppActionsV73.create({
     getState:()=>liveData.current,
     setState:next=>{liveData.current=next;setFoods(next.foods);setLogs(next.logs);setSavedRecipes(next.recipes);setProfile(next.profile);},
@@ -4082,6 +4084,8 @@ tab==='peso'&&h('section',{className:'aurora-peso'},
       h('footer',{className:'v731-disclaimer'},h('strong',null,'Avvertenze legali e finalità d’uso'),h('p',null,'NutriTrace è un progetto personale e sperimentale, destinato alla registrazione alimentare e a finalità informative e di benessere generale. Non è destinato a diagnosi, prevenzione, trattamento o monitoraggio medico di patologie. I dati, i calcoli e i contenuti generati dall’intelligenza artificiale possono essere incompleti o inesatti e non costituiscono pareri, diagnosi, prescrizioni o consulenze mediche o dietetiche. Non utilizzarlo per decisioni sanitarie, allergie o regimi terapeutici; consulta un professionista sanitario abilitato. In caso di emergenza rivolgiti ai servizi di emergenza. L’utilizzo è facoltativo e sotto la responsabilità dell’utente, nei limiti consentiti dalla legge. Restano impregiudicati i diritti inderogabili e le responsabilità non escludibili per legge.'))
     ),
 
+
+    ['oggi','ricerca','alimenti','analisi','dati'].includes(tab)&&h(window.NutriTraceFoodQualityV73.Disclaimer),
 
     entryOpen&&h(V5.Dialog,{title:'Aggiungi a '+mealLabel,subtitle:shortDate(selectedDate),onClose:closeEntry},composer,h('button',{type:'button',className:'ghost v641-close-entry',onClick:closeEntry},'Annulla e chiudi')),
     directCapture&&h(V5.Dialog,{title:directCapture.product?'Conferma la porzione':directCapture.review?'Controlla il pasto':directCapture.mode==='photo'?'Foto del cibo':'Codice a barre',subtitle:shortDate(directCapture.context.date)+' · '+(meals.find(m=>m.id===directCapture.context.mealId)?.name||'Alimenti del giorno'),onClose:closeDirectCapture},

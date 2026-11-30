@@ -197,7 +197,7 @@ function resolveBase(food,options={}){
  if(reported)return {grade:reported,score:null,version:version||null,method:q.scoreEstimated?'estimated':'reported',comparable:false,missing:[],reason:unsupported(food)?'Categoria fuori dall’ambito Nutri-Score: dato riportato escluso dalle medie.':q.scoreEstimated?'Stima esclusa dalle statistiche documentate.':'Versione diversa dal 2023 o non indicata: esclusa dalle medie comparabili.',source:q.source||'Dato riportato'};
  return {...calculated,grade:null,method:null,comparable:false,reason:calculated.method==='estimated'?'Il calcolo dipende da valori stimati; attiva le stime per includerlo.':calculated.reason};
 }
-function resolve(food,options={}){const result=resolveBase(food,options);return food?.demoSynthetic===true?{...result,synthetic:true,source:'DEMO · dati sintetici',reason:[result.reason,'Valori sintetici per provare l’app.'].filter(Boolean).join(' ')}:result;}
+function resolve(food,options={}){const derived=root.NutriTraceIndexV90?.resolveFood(food,options);const localOptions=options.includeEstimates===undefined&&root.NutriTraceIndexV90?.ready?{...options,includeEstimates:true}:options;const result=derived||resolveBase(food,localOptions);return food?.demoSynthetic===true?{...result,synthetic:true,source:'DEMO · dati sintetici',reason:[result.reason,'Valori sintetici per provare l’app.'].filter(Boolean).join(' ')}:result;}
 function foodMap(foods){return foods instanceof Map?foods:new Map((foods||[]).map(f=>[f.id,f]));}
 function summarize(logs,foods,options={}){
  const byId=foodMap(foods),byGrade=Object.fromEntries(GRADES.map(g=>[g,0])),byMethod={reported:0,calculated:0,'calculated-partial':0,estimated:0};
@@ -219,7 +219,7 @@ function summarize(logs,foods,options={}){
  const weightedClass=classifiedKcal>0?GRADES.reduce((s,g,i)=>s+(5-i)*byGrade[g],0)/classifiedKcal:null;
  const index=weightedClass===null?null:1+99*(weightedClass-1)/4;
  const grade=weightedClass===null?null:GRADES[5-Math.round(weightedClass)];
- return {grade,index:round(index,1),rawIndex:index,weightedClass,knownKcal,classifiedKcal,unknownGradeKcal,byGrade,byMethod,coverage:knownKcal>0?classifiedKcal/knownKcal:null,abShare:classifiedKcal>0?(byGrade.A+byGrade.B)/classifiedKcal:null,abShareAllKnown:knownKcal>0?(byGrade.A+byGrade.B)/knownKcal:null,missingEnergyEntries,missingFoodEntries,invalidEntries,totalMass,energyMassCoverage:totalMass>0?knownEnergyMass/totalMass:null,entries:(logs||[]).length,gradedEntries,days:dates.size,foods:[...byFood.values()].sort((a,b)=>b.kcal-a.kcal),includeEstimates:options.includeEstimates===true};
+ return {grade,index:round(index,1),rawIndex:index,weightedClass,knownKcal,classifiedKcal,unknownGradeKcal,byGrade,byMethod,coverage:knownKcal>0?classifiedKcal/knownKcal:null,abShare:classifiedKcal>0?(byGrade.A+byGrade.B)/classifiedKcal:null,abShareAllKnown:knownKcal>0?(byGrade.A+byGrade.B)/knownKcal:null,missingEnergyEntries,missingFoodEntries,invalidEntries,totalMass,energyMassCoverage:totalMass>0?knownEnergyMass/totalMass:null,entries:(logs||[]).length,gradedEntries,days:dates.size,foods:[...byFood.values()].sort((a,b)=>b.kcal-a.kcal),includeEstimates:options.includeEstimates===true||(options.includeEstimates!==false&&root.NutriTraceIndexV90?.ready===true)};
 }
 function periodBounds(period,anchor=dateKey(new Date())){
  if(!validDate(anchor))throw new Error('Data del periodo non valida.');
@@ -233,7 +233,7 @@ function movePeriod(period,anchor,delta){
  const b=periodBounds(period,anchor);if(period==='week')return shift(b.start,7*delta);
  const d=new Date(b.start+'T12:00:00Z');if(period==='month')d.setUTCMonth(d.getUTCMonth()+delta);else d.setUTCFullYear(d.getUTCFullYear()+delta);return d.toISOString().slice(0,10);
 }
-function history(logs,foods,{period='week',anchor=dateKey(new Date()),includeEstimates=false}={}){
+function history(logs,foods,{period='week',anchor=dateKey(new Date()),includeEstimates}={}){
  const bounds=periodBounds(period,anchor),rows=(logs||[]).filter(l=>validDate(l?.date)&&l.date>=bounds.start&&l.date<=bounds.end),buckets=[];
  if(period==='year'){
   for(let m=1;m<=12;m++){const start=bounds.start.slice(0,4)+'-'+String(m).padStart(2,'0')+'-01',end=periodBounds('month',start).end;buckets.push({start,end,label:new Date(start+'T12:00:00Z').toLocaleDateString('it-IT',{month:'short',timeZone:'UTC'})});}
@@ -313,16 +313,51 @@ const h=root.React.createElement,{useState,useMemo,useId}=root.React;
 const pct=v=>v===null?'N/D':Math.round(v*100)+'%';
 const fmt=(n,d=0)=>Number.isFinite(n)?n.toLocaleString('it-IT',{maximumFractionDigits:d}):'N/D';
 const methodLabel=m=>m==='estimated'?'Stima':m==='calculated-partial'?'Dati parziali':m==='calculated'?'Calcolato':m==='reported'?'Riportato':'';
-const legacyQualityFields=Q?.QualityFields;
-if(legacyQualityFields)Q.QualityFields=function QualityFieldsWithProvenance(props){const q=resolve(props.food);return h(root.React.Fragment,null,h(legacyQualityFields,props),q.bounded&&h('p',{className:'q73-explanation'},'Calcolo con dati parziali · grado invariato nell’intervallo dei valori mancanti. Dati ancora da completare: '+q.missing.map(k=>LABELS[k]||k).join(', ')+'.'));};
-api.GradeBadge=function GradeBadge({food,result,grade,includeEstimates=false,showLabel=false}){
- const q=result||(!grade?resolve(food,{includeEstimates}):{grade:validGrade(grade),method:null}),value=q.grade;
- const label=(q.synthetic?'DEMO · ':'')+(value?'Grado '+value+(q.method?' · '+methodLabel(q.method):'')+(q.version?' · '+q.version:'')+(q.comparable===false?' · escluso dalla media':''):'Grado non disponibile'+(q.missing?.length?': '+q.missing.map(k=>LABELS[k]||k).join(', '):''));
- return h('span',{className:'q73-badge-wrap',title:label+(q.reason?' · '+q.reason:''),'aria-label':label},h('span',{'aria-hidden':'true',className:'q73-grade q73-grade-'+(value||'unknown')+(q.method==='estimated'?' q73-estimated':'')},value||'—'),(showLabel||q.synthetic||q.bounded||q.method==='estimated'||q.comparable===false)&&h('small',null,q.synthetic?'Demo':q.comparable===false?(q.grade?'Versione '+(q.version||'N/D'):'N/D'):methodLabel(q.method)));
+function useIndexRevision(){
+ const [revision,setRevision]=useState(()=>root.NutriTraceIndexV90?.revision||0);
+ root.React.useEffect?.(()=>{const index=root.NutriTraceIndexV90;setRevision(index?.revision||0);return index?.subscribe(setRevision);},[]);
+ return revision;
+}
+api.useIndexRevision=useIndexRevision;
+api.Disclaimer=function Disclaimer(){return h('small',{className:'nt90-disclaimer'},root.NutriTraceIndexV90?.DISCLAIMER||'Indice NutriTrace A–E: classificazione indicativa, anche stimata, ispirata alla metodologia Nutri-Score. Non costituisce un Nutri-Score ufficiale.');};
+function assumptionDetail(a){
+ const categoryNames={general:'alimenti generali',cheese:'formaggio','red-meat':'carne rossa','fats-nuts-seeds':'grassi, frutta a guscio e semi',beverage:'bevanda'};
+ const unit=a.field==='fvlPercent'?'%':['densityGPerMl','density'].includes(a.field)?' g/ml':a.field==='energyKj'?' kJ/100 g':a.field==='kcal'?' kcal/100 g':['protein','fat','carbs','sugar','saturatedFat','fiber','salt'].includes(a.field)?' g/100 g':'';
+ const value=typeof a.value==='number'?fmt(a.value,3)+unit:typeof a.value==='boolean'?(a.value?'sì':'no'):categoryNames[a.value]||null;
+ const range=Array.isArray(a.range)&&a.range.length===2&&a.range.every(Number.isFinite)?fmt(a.range[0],3)+'–'+fmt(a.range[1],3)+unit:null;
+ return [value!==null?'Valore usato: '+value:null,range?'intervallo considerato: '+range:null,Array.isArray(a.donors)&&a.donors.length?a.donors.length+' alimenti di confronto':null,a.originalRemainsUnknown?'La dichiarazione originale resta non quantificata':null].filter(Boolean).join(' · ');
+}
+function assumptionSources(a){return [...new Set([a.source,...(a.contributions||[]).map(c=>c.source)].filter(s=>typeof s==='string'&&/^https:\/\//.test(s)))];}
+api.MethodInfo=function MethodInfo({food,result}={}){
+ useIndexRevision();const q=result||(food?resolve(food):null),assumptions=q?.assumptions||[];
+ return h('details',{className:'nt90-method'},h('summary',null,'Info · Indice NutriTrace A–E'),
+  h(api.Disclaimer),
+  h('p',null,'Le lettere descrivono il profilo nutrizionale per 100 g o 100 ml. Una dieta varia comprende alimenti diversi: contano quantità, frequenza e combinazione dei cibi. A/B non significa consumo illimitato; D/E non significa alimento vietato.'),
+  h('p',null,'Le lettere A–E di questo indice sono distinte dai gradi A–D di affidabilità delle fonti del Master DB.'),
+  h('p',null,'I dati nutrizionali originali rimangono separati dalla classificazione. Le stime usano ipotesi esplicite: possono essere imprecise e non equivalgono a un risultato ufficiale o a una validazione clinica. Un intervallo indica i risultati possibili nelle ipotesi considerate, non una probabilità.'),
+  q&&h('p',{className:'nt90-result-source'},'Origine: '+(q.source||'Dati locali')+'. '+(q.reason||'')),
+  q?.missing?.length>0&&h('p',null,'Dati non documentati: '+q.missing.map(k=>LABELS[k]||k).join(', ')+'.'),
+  !q?.grade&&q?.unresolved?.length>0&&h('p',null,'Ancora da risolvere dopo le inferenze: '+q.unresolved.map(k=>LABELS[k]||k).join(', ')+'.'),
+  q?.range?.grades?.length>1&&h('p',null,'Lettere possibili nelle ipotesi considerate: '+q.range.grades.join('–')+'.'),
+  assumptions.length>0&&h('ul',{className:'nt90-assumptions'},...assumptions.map((a,i)=>h('li',{key:a.field+':'+i},h('strong',null,(({densityGPerMl:'densità',density:'densità',category:'categoria'}[a.field])||LABELS[a.field]||a.field)+': '),a.reason,assumptionDetail(a)&&h('small',null,assumptionDetail(a)),a.contributions?.length>1&&h('small',null,'Vincoli combinati: '+a.contributions.map(c=>c.reason).join(' ')),...assumptionSources(a).map((source,j)=>h('small',{key:source},h('a',{href:source,target:'_blank',rel:'noopener noreferrer'},'Fonte del criterio'+(j?' '+(j+1):''))))))),
+  h('p',null,h('a',{href:SOURCE,target:'_blank',rel:'noopener noreferrer'},'Metodologia di riferimento · Santé publique France'), ' · ',h('a',{href:'https://www.blv.admin.ch/it/nutri-score-it',target:'_blank',rel:'noopener noreferrer'},'Come interpretare le lettere · USAV')));
 };
-api.MealBadge=function MealBadge({logs,foods,includeEstimates=false}){
- const s=useMemo(()=>summarize(logs,foods,{includeEstimates}),[logs,foods,includeEstimates]);
- return h('span',{className:'q73-meal-summary',title:'Media delle lettere ponderata per le kcal classificate. Indicatore NutriTrace, non Nutri-Score del pasto.'},h(api.GradeBadge,{grade:s.grade}),h('span',null,'Media ',h('strong',null,s.grade||'N/D'),h('small',null,s.index===null?'Dati incompleti':fmt(s.index,1)+'/100 · copertura '+pct(s.coverage))));
+api.IndexDetails=function IndexDetails({food}){useIndexRevision();const q=resolve(food);return h('section',{className:'nt90-food-index'},h('h4',null,'Indice NutriTrace A–E'),h(api.GradeBadge,{result:q,showLabel:true}),q.reason&&h('p',{className:'muted'},q.reason),h(api.Disclaimer),h(api.MethodInfo,{food,result:q}));};
+const legacyQualityFields=Q?.QualityFields;
+if(legacyQualityFields)Q.QualityFields=function QualityFieldsWithProvenance(props){
+ useIndexRevision();const legacy=legacyQualityFields(props),children=legacy?.props?.children,list=Array.isArray(children)?children:[children],graphic=list.find(child=>child?.type===Q.ScoreGraphic),nova=graphic?.props?.nova,novaEstimated=graphic?.props?.novaEstimated;
+ const parts=list.filter(child=>child&&child.type!==Q.ScoreGraphic&&!(child.type==='p'&&Array.isArray(child.props?.children)&&child.props.children[0]==='Nutri-Score: '));
+ const novaGraphic=graphic&&h('div',{className:'v611-score-block nt90-nova-only'},h('div',{className:'v611-score-title'},'NOVA · trasformazione'),h('div',{className:'v611-nova-scale','aria-label':nova?'NOVA '+nova:'NOVA non disponibile'},...[1,2,3,4].map(value=>h('span',{key:value,className:'v611-nova-letter'+(value===nova?' is-current'+(novaEstimated?' is-estimated':''):'')},value))),!nova&&h('small',null,'Classificazione non disponibile'));
+ return h('div',{className:'v64-quality-fields'},h(api.IndexDetails,{food:props.food}),novaGraphic,...parts);
+};
+api.GradeBadge=function GradeBadge({food,result,grade,includeEstimates,showLabel=false}){
+ useIndexRevision();const q=result||(!grade?resolve(food,{includeEstimates}):{grade:validGrade(grade),method:null}),value=q.grade;
+ const label=(q.synthetic?'DEMO · ':'')+(value?'Grado '+value+(q.method?' · '+methodLabel(q.method):'')+(q.version?' · '+q.version:'')+(q.comparable===false?' · escluso dalla media':''):'Grado non disponibile'+(q.missing?.length?': '+q.missing.map(k=>LABELS[k]||k).join(', '):''));
+ return h('span',{className:'q73-badge-wrap',title:'Indice NutriTrace A–E · '+label+(q.reason?' · '+q.reason:''),'aria-label':label},h('span',{'aria-hidden':'true',className:'q73-grade q73-grade-'+(value||'unknown')+(q.method==='estimated'?' q73-estimated':'')},value||'—'),(showLabel||q.synthetic||q.bounded||q.method==='estimated'||q.comparable===false)&&h('small',null,q.synthetic?'Demo':q.method==='estimated'?'Stima':q.comparable===false?(q.grade?'Versione '+(q.version||'N/D'):'N/D'):methodLabel(q.method)));
+};
+api.MealBadge=function MealBadge({logs,foods,includeEstimates}){
+ const revision=useIndexRevision(),s=useMemo(()=>summarize(logs,foods,{includeEstimates}),[logs,foods,includeEstimates,revision]);
+ return h('span',{className:'q73-meal-summary',title:'Indice NutriTrace A–E. Media delle lettere ponderata per le kcal classificate. Non è un Nutri-Score del pasto.'},h(api.GradeBadge,{grade:s.grade}),h('span',null,'Media ',h('strong',null,s.grade||'N/D'),h('small',null,s.index===null?'Dati incompleti':fmt(s.index,1)+'/100 · copertura '+pct(s.coverage)),s.byMethod.estimated>0&&h('small',null,'Include stime')));
 };
 
 /* V7.3.4: direction-locked chart scrubbing; native vertical scrolling remains available. */
@@ -376,19 +411,25 @@ function Distribution({summary:s}){
  return h('div',{...expansion.props,className:'q73-distribution'+(expansion.expanded?' v734-chart-fullscreen':'')},expansion.button,h('div',{className:'q73-distribution-bar','aria-hidden':'true'},...items.filter(x=>x[1]>0).map(([g,n])=>h('span',{key:g,className:'q73-fill-'+g,style:{width:(s.knownKcal?n/s.knownKcal*100:0)+'%'}}))),h('ul',{className:'q73-distribution-list'},...items.map(([g,n])=>h('li',{key:g},h('span',{className:'q73-dot q73-fill-'+g}),h('span',null,g==='unknown'?'Non classificato':g),h('strong',null,fmt(n)+' kcal'),h('small',null,s.knownKcal?pct(n/s.knownKcal):'N/D')))));
 }
 api.QualityHistoryPanel=function QualityHistoryPanel({logs=[],foods=[],today=dateKey(new Date()),initialPeriod='week'}){
- const [period,setPeriod]=useState(initialPeriod),[anchor,setAnchor]=useState(validDate(today)?today:dateKey(new Date())),[includeEstimates,setIncludeEstimates]=useState(false);
- const data=useMemo(()=>history(logs,foods,{period,anchor,includeEstimates}),[logs,foods,period,anchor,includeEstimates]),s=data.summary;
+ const revision=useIndexRevision();const [period,setPeriod]=useState(initialPeriod),[anchor,setAnchor]=useState(validDate(today)?today:dateKey(new Date())),[estimateChoice,setIncludeEstimates]=useState(null);const includeEstimates=estimateChoice===null?root.NutriTraceIndexV90?.ready===true:estimateChoice;
+ const data=useMemo(()=>history(logs,foods,{period,anchor,includeEstimates}),[logs,foods,period,anchor,includeEstimates,revision]),s=data.summary;
  const year=Number(anchor.slice(0,4)),years=[...new Set([year,Number(today.slice(0,4)),...logs.filter(l=>validDate(l?.date)).map(l=>Number(l.date.slice(0,4)))])].sort((a,b)=>b-a);
  const range=period==='year'?String(year):period==='month'?new Date(data.start+'T12:00:00Z').toLocaleDateString('it-IT',{month:'long',year:'numeric',timeZone:'UTC'}):new Date(data.start+'T12:00:00Z').toLocaleDateString('it-IT',{day:'numeric',month:'short',timeZone:'UTC'})+' – '+new Date(data.end+'T12:00:00Z').toLocaleDateString('it-IT',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'});
- return h('section',{className:'card q73-history'},h('header',{className:'q73-heading'},h('div',null,h('h2',null,'Qualità nel tempo'),h('p',{className:'muted'},'Lettere A–E dei cibi registrati e loro media ponderata.')),h('span',{className:'q73-meta'},'Algoritmo 2023')),
+ return h('section',{className:'card q73-history'},h('header',{className:'q73-heading'},h('div',null,h('h2',null,'Qualità nel tempo'),h('p',{className:'muted'},'Indice NutriTrace A–E dei cibi registrati e media ponderata.')),h('span',{className:'q73-meta'},'Indice NutriTrace')),
   h('div',{className:'q73-period-tabs',role:'group','aria-label':'Periodo qualità'},...[['week','Settimana'],['month','Mese'],['year','Anno']].map(([v,label])=>h('button',{type:'button',key:v,'aria-pressed':period===v,className:period===v?'active':'ghost',onClick:()=>setPeriod(v)},label))),
   h('div',{className:'q73-period-nav'},h('button',{type:'button',className:'ghost','aria-label':'Periodo precedente',onClick:()=>setAnchor(movePeriod(period,anchor,-1))},'‹'),h('strong',{'aria-live':'polite'},range),h('button',{type:'button',className:'ghost','aria-label':'Periodo successivo',onClick:()=>setAnchor(movePeriod(period,anchor,1))},'›')),
-  h('div',{className:'q73-selectors'},period==='year'?h('label',null,'Anno',h('select',{value:year,onChange:e=>setAnchor(e.target.value+'-01-01')},...years.map(y=>h('option',{key:y,value:y},y)))):h('label',null,'Scegli una data',h('input',{type:'date',value:anchor,onChange:e=>{if(validDate(e.target.value))setAnchor(e.target.value);}})),h('button',{type:'button',className:'ghost',onClick:()=>setAnchor(today)},'Periodo attuale'),h('label',{className:'q73-estimate-toggle'},h('input',{type:'checkbox',checked:includeEstimates,onChange:e=>setIncludeEstimates(e.target.checked)}),'Includi stime AI / dati stimati')),
+  h('div',{className:'q73-selectors'},period==='year'?h('label',null,'Anno',h('select',{value:year,onChange:e=>setAnchor(e.target.value+'-01-01')},...years.map(y=>h('option',{key:y,value:y},y)))):h('label',null,'Scegli una data',h('input',{type:'date',value:anchor,onChange:e=>{if(validDate(e.target.value))setAnchor(e.target.value);}})),h('button',{type:'button',className:'ghost',onClick:()=>setAnchor(today)},'Periodo attuale'),h('label',{className:'q73-estimate-toggle'},h('input',{type:'checkbox',checked:includeEstimates,onChange:e=>setIncludeEstimates(e.target.checked)}),'Includi dati stimati')),
   h('div',{className:'q73-summary-grid'},h('div',{className:'q73-summary-main'},h(api.GradeBadge,{grade:s.grade}),h('div',null,h('small',null,'Media delle lettere'),h('strong',null,s.grade||'N/D'),h('span',null,s.index===null?'Indice non disponibile':fmt(s.index,1)+'/100'))),h('div',{className:'q732-counted-foods'},h('small',null,'Cibi conteggiati'),h('strong',null,s.gradedEntries+' / '+s.entries),h('span',null,'registrazioni · '+pct(s.coverage)+' delle kcal note')),h('div',null,h('small',null,'Quota A/B'),h('strong',null,pct(s.abShare)),h('span',null,'dell’energia classificata'))),
-  h('p',{className:'q73-explanation'},'L’indice 1–100 è un indicatore interno NutriTrace: A=100, B=75,25, C=50,5, D=25,75, E=1, pesati per le calorie. Non è un Nutri-Score ufficiale del pasto o della dieta, né un voto alla persona.'),
+  h(api.Disclaimer),h(api.MethodInfo),h('p',{className:'q73-explanation'},'L’indice 1–100 è un indicatore interno NutriTrace: A=100, B=75,25, C=50,5, D=25,75, E=1, pesati per le calorie. Non è un Nutri-Score ufficiale del pasto o della dieta, né un voto alla persona.'),
   h('p',{className:'q73-coverage',role:'status'},fmt(s.unknownGradeKcal)+' kcal hanno un grado sconosciuto/non confrontabile. '+s.missingEnergyEntries+' registrazioni hanno energia mancante'+(s.missingFoodEntries?' (di cui '+s.missingFoodEntries+' con alimento non disponibile)':'')+'. '+(s.coverage===null?'Non ci sono kcal note nel periodo.':'Cibi conteggiati indica le registrazioni con grado confrontabile e calorie note; lo stesso cibo in due pasti conta due volte. La percentuale di copertura usa le calorie note, non il numero di cibi.')+' Calcoli con dati parziali e grado invariato: '+fmt(s.byMethod['calculated-partial'])+' kcal.'+(includeEstimates?' Stime incluse: '+fmt(s.byMethod.estimated)+' kcal; restano riconoscibili.':' Stime escluse.')),
   h(Chart,{points:data.points,label:'Andamento della qualità · '+range}),h('h3',null,'Distribuzione A–E'),h(Distribution,{summary:s}),
   h('details',null,h('summary',null,'Dati del grafico e metodo'),h('div',{className:'q73-table-wrap'},h('table',null,h('caption',null,'Indice, copertura e calorie dei periodi visualizzati'),h('thead',null,h('tr',null,...['Periodo','Media','Indice interno','Copertura','Kcal classificate','Kcal grado ignoto'].map(t=>h('th',{key:t,scope:'col'},t)))),h('tbody',null,...data.points.map(p=>h('tr',{key:p.start},h('th',{scope:'row'},p.start+(p.start!==p.end?' – '+p.end:'')),h('td',null,p.grade||'N/D'),h('td',null,fmt(p.index,1)),h('td',null,pct(p.coverage)),h('td',null,fmt(p.classifiedKcal)),h('td',null,fmt(p.unknownGradeKcal))))))),h('p',null,'Settimana: lunedì–domenica. Mese e anno: calendario, compresi gli anni bisestili. I giorni vuoti non diventano zero e non vengono interpolati. La lettera media arrotonda la media dei valori A=5…E=1; l’indice conserva più dettaglio. Le versioni diverse dal 2023 e quelle sconosciute restano fuori dalla media.'),h('p',null,'Copertura bassa significa dati incompleti: nessun valore minimo blocca il grafico. La classificazione descrive i prodotti per 100 g/100 ml, non porzioni consigliate o adeguatezza di tutti i nutrienti.'),h('a',{href:SOURCE,target:'_blank',rel:'noopener noreferrer'},'Regole ufficiali SPF · FAQ 2023 v11')),
   h('details',null,h('summary',null,'Alimenti e origine dei gradi ('+s.foods.length+')'),...s.foods.map(f=>h('div',{className:'q73-food-detail',key:f.foodId},h(api.GradeBadge,{result:{grade:f.grade,method:f.method,comparable:f.comparable,missing:f.missing,reason:f.reason},showLabel:true}),h('div',null,h('strong',null,f.name),h('small',null,fmt(f.kcal)+' kcal · '+fmt(f.grams)+' g'+(f.missing.length?' · mancano: '+f.missing.map(k=>LABELS[k]||k).join(', '):'')))))));
+};
+const legacyQualityPanel=Q?.QualityPanel;
+if(legacyQualityPanel)Q.QualityPanel=function QualityPanelWithIndex(props){
+ const revision=useIndexRevision(),tree=legacyQualityPanel(props),s=useMemo(()=>summarize(props.logs,props.foods),[props.logs,props.foods,revision]);
+ function update(node){if(!node||typeof node!=='object'||!node.type)return node;const children=node.props?.children;if(node.type==='p'&&String(Array.isArray(children)?children[0]:children).startsWith('Nutri-Score versione 2023'))return h('p',null,'Indice NutriTrace A–E: '+[...GRADES.map(g=>g+' · '+fmt(s.byGrade[g])+' kcal'),'non classificato · '+fmt(s.unknownGradeKcal)+' kcal'].join(' / ')+(s.byMethod.estimated>0?' · Include '+fmt(s.byMethod.estimated)+' kcal da stime.':''));if(children===undefined)return node;return h(node.type,{...node.props,key:node.key},...(Array.isArray(children)?children:[children]).map(update));}
+ return update(tree);
 };
 })(typeof globalThis!=='undefined'?globalThis:this);

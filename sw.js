@@ -1,7 +1,7 @@
 
 'use strict';
 
-const CACHE = 'nutritrace-v8-9-0-20261130';
+const CACHE = 'nutritrace-v9-1-0-20261130';
 // Replaces nutritrace-v7-20261126-v72; immutable source DB caches are preserved.
 
 const CORE = [
@@ -12,6 +12,8 @@ const CORE = [
   './environment-v73.css',
   './percorso-v73.css',
   './food-quality-v73.js',
+  './nutritrace-index-client-v90.js',
+  './data/derived/nutritrace-index-v90.json',
   './food-quality-v73.css',
   './coach-smart-v735.js',
   './coach-food-resolver-v81.js',
@@ -93,7 +95,7 @@ const VENDOR = [
 ];
 
 
-const APP_ASSET = /\/(?:coach-recipe-targets-v89\.js|coach-inventory(?:-client)?-v89\.js|pantry-v86\.js|coach-(?:food-resolver|client|attachments|safety)-v81\.js|coach-v81\.css|vendor\/pdfjs\/[^?#]+|portion-learning-v731\.js|environment-v73\.(?:js|css)|percorso-v73\.css|food-quality-v73\.(?:js|css)|coach-smart-v735\.js|coach-recipe-v737\.js|coach-semantic-v8\.js|coach-markdown\.js|coach-actions-v73\.(?:js|css)|diary-actions-v73\.js|app-actions-v73\.js|demo-data-v73\.js|v73-data-notes\.js|app\.js|food-camera\.js|barcode-scanner\.js|hydration-widget\.js|ingredient-reconstruction\.js|ingredient-auto-audit\.js|meal-(?:config|shortcuts|analytics|analytics-dashboard|diary)\.js|body-weight\.js|weight-calorie-chart\.js|style\.css|aurora-v[45]\.css|aurora-v5-surfaces\.css|goals-wizard-v5\.(?:js|css)|diary-v5\.js|aurora-v5\.js|nutrition-reference-v5\.js|ai-coach-chat\.js|nutrition-intelligence-v61\.js|strategy-v64\.js|metabolism-v70\.js|planner-v72\.js|aurora-components\.js|index\.html|sw\.js|label-import(?:-v3|-ui-state|-ui)?\.js|label-import-ui\.css)$/;
+const APP_ASSET = /\/(?:nutritrace-index-client-v90\.js|data\/derived\/nutritrace-index-v90\.json|coach-recipe-targets-v89\.js|coach-inventory(?:-client)?-v89\.js|pantry-v86\.js|coach-(?:food-resolver|client|attachments|safety)-v81\.js|coach-v81\.css|vendor\/pdfjs\/[^?#]+|portion-learning-v731\.js|environment-v73\.(?:js|css)|percorso-v73\.css|food-quality-v73\.(?:js|css)|coach-smart-v735\.js|coach-recipe-v737\.js|coach-semantic-v8\.js|coach-markdown\.js|coach-actions-v73\.(?:js|css)|diary-actions-v73\.js|app-actions-v73\.js|demo-data-v73\.js|v73-data-notes\.js|app\.js|food-camera\.js|barcode-scanner\.js|hydration-widget\.js|ingredient-reconstruction\.js|ingredient-auto-audit\.js|meal-(?:config|shortcuts|analytics|analytics-dashboard|diary)\.js|body-weight\.js|weight-calorie-chart\.js|style\.css|aurora-v[45]\.css|aurora-v5-surfaces\.css|goals-wizard-v5\.(?:js|css)|diary-v5\.js|aurora-v5\.js|nutrition-reference-v5\.js|ai-coach-chat\.js|nutrition-intelligence-v61\.js|strategy-v64\.js|metabolism-v70\.js|planner-v72\.js|aurora-components\.js|index\.html|sw\.js|label-import(?:-v3|-ui-state|-ui)?\.js|label-import-ui\.css)$/;
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE);
@@ -116,7 +118,7 @@ self.addEventListener('activate', event => {
 
     await Promise.all(
       keys
-        .filter(key => key !== CACHE && /^nutritrace-(?:v3-aurora-v4-|v5-|v6-|v7-|v8-)/.test(key))
+        .filter(key => key !== CACHE && /^nutritrace-(?:v3-aurora-v4-|v5-|v6-|v7-|v8-|v9-)/.test(key))
         .map(key => caches.delete(key))
     );
 
@@ -136,6 +138,8 @@ self.addEventListener('fetch', event => {
     const isMaster = sameOrigin &&
       url.pathname.includes('/data/master/');
 
+    const isDerivedIndex = sameOrigin && url.pathname.endsWith('/data/derived/nutritrace-index-v90.json');
+
     const isAppAsset = sameOrigin &&
       (APP_ASSET.test(url.pathname) ||
        url.pathname.endsWith('/') || event.request.mode==='navigate');
@@ -154,6 +158,11 @@ self.addEventListener('fetch', event => {
               .then(cache => cache.put(event.request, copy))
               .catch(() => {})
           );
+        } else if (isDerivedIndex) {
+          // Keep a previously downloaded classification available during a temporary HTTP outage.
+          // The client still validates its Master revision and each imported food's original values.
+          const cached = await (await caches.open(CACHE)).match(event.request);
+          if (cached) return cached;
         }
 
         return response;

@@ -8,6 +8,8 @@ const APP=path.resolve(__dirname,'..');
 const copy=x=>JSON.parse(JSON.stringify(x));
 const report={version:'8.7.4',generatedAt:new Date().toISOString(),scope:'Actual React application, bundled master database, UI confirmations, local persistence and reload; mocked remote responses only.',checks:[],limitations:['Does not verify live AI quality, account quotas or deployed configuration.','Does not verify service-worker lifecycle, actual device layout, image codecs or camera.']};
 const apps=[];
+const observations={errors:[],warnings:[]};
+const lifecycle=report.fixtureLifecycle={created:0,disposed:0,maxRetained:0,retainedAfterChecks:[]};
 async function fixture(saved=null){
   // The shared harness normally seeds a demonstration pantry. Override only
   // fixture storage before application initialization, never production code.
@@ -32,7 +34,8 @@ async function fixture(saved=null){
   };
   let a;
   try{a=await setup();}finally{fs.readFileSync=read;}
-  apps.push(a);
+  apps.push(a);lifecycle.created++;lifecycle.maxRetained=Math.max(lifecycle.maxRetained,apps.length);a.closed=false;
+  a.disposeFixture=()=>{if(a.closed)return;a.closed=true;try{a.w.__qaV872Root?.unmount();}finally{a.dom.window.close();}};
   a.w.__coachReply=body=>{
     if(body.usageOnly)return{appUsage:null,reference:null,providerCatalogV871:[{provider:'groq',model:'synthetic-model',configured:true,eligible:true}]};
     throw Error('Unexpected AI request during a local workflow');
@@ -78,9 +81,22 @@ async function fixture(saved=null){
   return a;
 }
 async function check(name,fn){
-  try{await fn();report.checks.push({name,status:'PASS'});console.log('PASS '+name);}
-  catch(e){report.checks.push({name,status:'FAIL',error:e.stack});console.error('FAIL '+name+'\n'+e.stack);return false;}
+  let failure=null;const previousErrors=observations.errors.length;
+  try{await fn();}catch(e){failure=e;}
+  await disposeFixtures();
+  try{assert.equal(apps.length,0,'Completed scenarios release every fixture reference');assert.equal(observations.errors.length,previousErrors,'No runtime or teardown error is discarded with a fixture');}catch(e){failure=failure||e;}
+  if(failure){report.checks.push({name,status:'FAIL',error:failure.stack});console.error('FAIL '+name+'\n'+failure.stack);return false;}
+  report.checks.push({name,status:'PASS'});console.log('PASS '+name);
   return true;
+}
+async function disposeFixtures(){
+  // Keep only primitive evidence after a scenario. Holding closed jsdom windows
+  // also holds their React closures, full Master caches and derived archives.
+  const completed=apps.splice(0);
+  for(const a of completed)try{a.disposeFixture();assert.ok(!a.w.document,'The completed jsdom window is closed');}catch(e){a.errors.push('Fixture teardown: '+(e.stack||e.message));}
+  await wait(0);
+  for(const a of completed){observations.errors.push(...a.errors.map(String));observations.warnings.push(...a.warnings.map(String));lifecycle.disposed++;}
+  lifecycle.retainedAfterChecks.push(apps.length);
 }
 async function suite(name,fn){await check(name,fn);}
 const modes=p=>copy(p.payload.changes.map(x=>x.mode));
@@ -116,7 +132,7 @@ const modes=p=>copy(p.payload.changes.map(x=>x.mode));
     assert.equal(a.last().localOnly,true);assert.equal(a.modelApi().length,0);
     assert.equal(a.logs().length,initialLogs,'Dispensa does not alter food diary');
     report.replay={foodIds:ids,finalPantry:copy(a.pantry()),modelCalls:a.modelApi().length};
-    const saved=a.saved();a.w.__qaV872Root.unmount();a.dom.window.close();
+    const saved=a.saved();a.disposeFixture();
     const reloaded=await fixture(saved);
     assert.deepEqual(copy(reloaded.pantry()),report.replay.finalPantry,'Fresh React mount reads durable pantry');
     await reloaded.send('Dimmi esattamente cosa ho nella dispensa e in quali quantità.');
@@ -147,7 +163,7 @@ const modes=p=>copy(p.payload.changes.map(x=>x.mode));
     const a=await fixture();await a.send('Aggiungi alla dispensa 650 g di farina 00');const flour=a.proposal().payload.changes[0].foodId;await a.apply();
     const saved=a.saved(),key=Object.keys(saved).find(k=>k.endsWith('nutritrace_coach_threads_v3')),threads=JSON.parse(saved[key]);
     const message=threads.threads.find(t=>t.id===threads.active).messages.at(-1);message.content='Dispensa aggiornata: farina 200 g.';delete message.actions[0].result.verified;delete message.actions[0].result.status;
-    saved[key]=JSON.stringify(threads);a.w.__qaV872Root.unmount();a.dom.window.close();
+    saved[key]=JSON.stringify(threads);a.disposeFixture();
     const reloaded=await fixture(saved);await reloaded.send('Non è vero se controllo la farina ancora sono 650 di la verità perché non mi dici che non puoi toglierli');
     assert.equal(reloaded.last().localOnly,true);assert.match(reloaded.last().content,/650\s*g/);assert.match(reloaded.last().content,/registrata come applicata/);assert.doesNotMatch(reloaded.last().content,/salvataggio verificato|200\s*g/);assert.equal(reloaded.grams(flour),650);
     await reloaded.send('Puoi aggiornare e mettere 200 perfavore se non Piuoi di non posso');assert.deepEqual(modes(reloaded.proposal()),['set']);await reloaded.apply();assert.equal(reloaded.grams(flour),200);assert.equal(reloaded.modelApi().length,0);
@@ -258,10 +274,10 @@ const modes=p=>copy(p.payload.changes.map(x=>x.mode));
     assert.ok(!a.api().some(x=>x.body?.probeV871));
     assert.equal(a.q('[data-coach-version]',modal)?.textContent,'Coach V8.9.0');
   });
-  report.errors=apps.flatMap(a=>a.errors);report.warnings=[...new Set(apps.flatMap(a=>a.warnings))];
+  assert.equal(lifecycle.disposed,lifecycle.created,'Every created fixture was closed and released');assert.equal(apps.length,0);
+  report.errors=observations.errors;report.warnings=[...new Set(observations.warnings)];
   report.status=report.checks.some(c=>c.status==='FAIL')||report.errors.length?'FAIL':'PASS';
   const output=process.env.NUTRITRACE_QA_OUTPUT||path.join(APP,'docs/qa-dom-v872.json');fs.mkdirSync(path.dirname(output),{recursive:true});fs.writeFileSync(output,JSON.stringify(report,null,2));
-  for(const a of apps){try{a.w.__qaV872Root?.unmount();a.dom.window.close();}catch{}}
   console.log(JSON.stringify({status:report.status,checks:report.checks.length,failed:report.checks.filter(c=>c.status==='FAIL').length,errors:report.errors.length}));
   if(report.status!=='PASS')process.exitCode=1;
-})().catch(e=>{console.error(e.stack);for(const a of apps)a.dom.window.close();process.exitCode=1;});
+})().catch(async e=>{console.error(e.stack);await disposeFixtures();process.exitCode=1;});

@@ -7,6 +7,8 @@ const {setup,wait,until}=require('./dom-v73.cjs');
 const APP=path.resolve(__dirname,'..'),copy=x=>JSON.parse(JSON.stringify(x));
 const report={version:'8.9',generatedAt:new Date().toISOString(),scope:'Real React app, bundled database, confirmations and storage; deterministic mocked model plans.',checks:[],limitations:['Mock plans do not measure live LLM interpretation quality, quotas or deployment configuration.','jsdom does not test service-worker updates, native camera, image codecs or device layout.','Speech synthesis is mocked: the test verifies UI play/pause/resume/stop transitions, not native audio playback.']};
 const apps=[];
+const observations={errors:[],warnings:[],unexpected:[]};
+const lifecycle=report.fixtureLifecycle={created:0,disposed:0,maxRetained:0,retainedAfterChecks:[]};
 const plan=(intent,{target='pantry',scope=null,queries=[],items=[],question='',replacesPending=false}={})=>({intent,target,scope,queries,items,question,replacesPending});
 const item=(mode,food,quantity=null,unit=null)=>({mode,food,quantity,unit});
 const write=(items,extra={})=>plan('write',{items,...extra});
@@ -33,7 +35,8 @@ async function fixture({saved=null,replies={},chatReplies={}}={}){
     return data;
   };
   let a;try{a=await setup();}finally{fs.readFileSync=originalRead;}
-  apps.push(a);a.closed=false;a.replies=replies;a.unexpected=[];
+  apps.push(a);lifecycle.created++;lifecycle.maxRetained=Math.max(lifecycle.maxRetained,apps.length);a.closed=false;a.replies=replies;a.unexpected=[];
+  a.close=()=>{if(a.closed)return;a.closed=true;try{a.w.__qaV89Root?.unmount();}finally{a.dom.window.close();}};
   a.w.__coachReply=body=>{
     if(body.usageOnly)return {appUsage:null,reference:null};
     if(!body.inventoryInterpretV89){
@@ -101,13 +104,23 @@ async function fixture({saved=null,replies={},chatReplies={}}={}){
   };
   a.saved=()=>Object.fromEntries(Array.from({length:a.w.localStorage.length},(_,i)=>a.w.localStorage.key(i)).map(k=>[k,a.w.localStorage.getItem(k)]));
   a.checkIsolation=()=>{assert.deepEqual(a.errors,[],'No uncaught React/runtime errors');assert.deepEqual(a.unexpected,[],'No unmocked or free-chat fallback request');for(const[k,v]of Object.entries(a.personal))assert.equal(a.w.localStorage.getItem(k),v,'Demo operation leaves personal storage untouched');};
-  a.close=()=>{if(a.closed)return;a.closed=true;a.w.__qaV89Root?.unmount();a.dom.window.close();};
   return a;
 }
 async function check(name,fn){
   if(process.env.NUTRITRACE_QA_FILTER&&!name.toLowerCase().includes(process.env.NUTRITRACE_QA_FILTER.toLowerCase()))return;
-  try{await fn();report.checks.push({name,status:'PASS'});console.log('PASS '+name);}
-  catch(e){report.checks.push({name,status:'FAIL',error:e.stack});console.error('FAIL '+name+'\n'+e.stack);}
+  let failure=null;const errors=observations.errors.length,unexpected=observations.unexpected.length;
+  try{await fn();}catch(e){failure=e;}
+  await disposeFixtures();
+  try{assert.equal(apps.length,0,'Completed scenarios release every fixture reference');assert.equal(observations.errors.length,errors,'No runtime or teardown error is discarded with a fixture');assert.equal(observations.unexpected.length,unexpected,'No unexpected model request is discarded with a fixture');}catch(e){failure=failure||e;}
+  if(failure){report.checks.push({name,status:'FAIL',error:failure.stack});console.error('FAIL '+name+'\n'+failure.stack);}
+  else{report.checks.push({name,status:'PASS'});console.log('PASS '+name);}
+}
+async function disposeFixtures(){
+  const completed=apps.splice(0);
+  for(const a of completed)try{a.close();assert.ok(!a.w.document,'The completed jsdom window is closed');}catch(e){a.errors.push('Fixture teardown: '+(e.stack||e.message));}
+  await wait(0);
+  for(const a of completed){observations.errors.push(...a.errors.map(String));observations.warnings.push(...a.warnings.map(String));observations.unexpected.push(...copy(a.unexpected));lifecycle.disposed++;}
+  lifecycle.retainedAfterChecks.push(apps.length);
 }
 const changes=p=>copy(p.payload.changes),modes=p=>changes(p).map(x=>x.mode);
 const absentApply=(a,id)=>{const card=a.cardFor(id),button=card&&a.button('Conferma e applica',card);assert.ok(!button||button.disabled,'Cancelled or superseded proposals cannot be confirmed');};
@@ -255,8 +268,9 @@ const absentApply=(a,id)=>{const card=a.cardFor(id),button=card&&a.button('Confe
     const c=await fixture({saved:confirmed});assert.equal(c.grams(rice),300);assert.equal(c.action(reviewed.id).status,'applied');assert.equal(c.action(reviewed.id).result.verified,true);absentApply(c,reviewed.id);c.checkIsolation();c.close();
   });
   report.filter=process.env.NUTRITRACE_QA_FILTER||null;
-  report.status=report.checks.length&&report.checks.every(x=>x.status==='PASS')?'PASS':'FAIL';
-  report.runtimeErrors=apps.flatMap(a=>a.errors);report.unexpectedRequests=apps.flatMap(a=>a.unexpected);for(const a of apps)a.close();
+  assert.equal(lifecycle.disposed,lifecycle.created,'Every created fixture was closed and released');assert.equal(apps.length,0);
+  report.runtimeErrors=observations.errors;report.warnings=[...new Set(observations.warnings)];report.unexpectedRequests=observations.unexpected;
+  report.status=report.checks.length&&report.checks.every(x=>x.status==='PASS')&&!report.runtimeErrors.length&&!report.unexpectedRequests.length?'PASS':'FAIL';
   const output=process.env.NUTRITRACE_QA_OUTPUT||path.join(APP,'docs/qa-dom-v89.json');fs.mkdirSync(path.dirname(output),{recursive:true});fs.writeFileSync(output,JSON.stringify(report,null,2)+'\n');console.log(JSON.stringify({status:report.status,checks:report.checks.length,passed:report.checks.filter(x=>x.status==='PASS').length,report:output,liveModelsTested:false}));
   if(report.status!=='PASS')process.exitCode=1;
-})().catch(error=>{for(const a of apps)a.close();console.error(error.stack);process.exitCode=1;});
+})().catch(async error=>{await disposeFixtures();console.error(error.stack);process.exitCode=1;});

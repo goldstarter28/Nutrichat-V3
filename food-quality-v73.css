@@ -81,3 +81,15 @@
  .q73-chart{margin-left:-.5rem;margin-right:-.4rem}.q73-chart figcaption{padding:0 .5rem}
 }
 @media(prefers-reduced-motion:reduce){.q73-history *{animation:none!important;transition:none!important}}
+
+/* V9.0: concise origin note, with optional per-food method details. */
+.nt90-disclaimer{display:block;font-size:.7rem;line-height:1.5;color:var(--muted,#66736e);margin:.8rem 0;max-width:75rem}
+.aurora-app>.nt90-disclaimer{padding:.35rem .5rem 1rem}
+.nt90-method{font-size:.76rem;line-height:1.5;margin:.65rem 0;color:var(--muted,#66736e)}
+.nt90-method>summary{cursor:pointer;font-size:.76rem;font-weight:650;min-height:2rem;color:var(--text,#244438)}
+.nt90-method p{margin:.6rem 0}.nt90-method a{text-decoration:underline;text-underline-offset:.15em}
+.nt90-food-index{border-bottom:1px solid var(--border,#dce6df);padding-bottom:.55rem;margin-bottom:.8rem}
+.nt90-food-index h4{margin:0 0 .6rem}.nt90-food-index>p{font-size:.78rem;line-height:1.5}
+.nt90-assumptions{padding-left:1.25rem}.nt90-assumptions li{margin:.4rem 0}
+
+.nt90-assumptions small{display:block;font-size:.7rem;margin-top:.15rem}
