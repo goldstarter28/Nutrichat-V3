@@ -175,8 +175,8 @@ function createSession(adapter,getScopes=()=>({}),getPolicy=()=>({})){if(!adapte
  async function prepareLocalV86(args,semanticLookup=null){
   if(!Pantry)fail('NO_PANTRY_V86','Motore dispensa non disponibile. Ricarica l’app.');
   const snap=snapshot(),planner=root.NutriTracePlanner?.normalize(snap.profile?.plannerV72)||{pantry:[],plans:[]},list=snap.profile?.shoppingV73,notes=[],foods=[...(snap.foods||[])],resolved=[],changes=[];
-  const structured=args.planV872?Pantry.validatePlan(args.command,args.planV872.target,args.planV872.plan):null;
-  if(args.planV872&&!structured)fail('INVALID_PLAN','La proposta non corrisponde agli alimenti, alle quantità e alle operazioni richieste. Nessuna modifica applicata.');
+  const structured=args.planV88?Pantry.validateIntentV88(args.planV88.kind,args.planV88):args.planV872?Pantry.validatePlan(args.command,args.planV872.target,args.planV872.plan):null;
+  if((args.planV88||args.planV872)&&(!structured||args.planV88&&structured.intent!=='write'))fail('INVALID_PLAN','La proposta non corrisponde agli alimenti, alle quantità e alle operazioni richieste. Nessuna modifica applicata.');
   const command=structured?{kind:structured.kind}:args.command?Pantry.classify(args.command):null;
   if(args.shoppingId&&list?.id!==args.shoppingId)fail('STALE_LIST','La lista della spesa è cambiata. Apri la spesa attuale.');
   let payload,title;

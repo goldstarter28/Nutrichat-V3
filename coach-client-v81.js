@@ -74,7 +74,7 @@ function stockReply(question,messages,snapshot){
  }
  const correction=recentInventory&&q.match(/^no (?:intendevo|intenedevo|intendo) (?:del|della|delle|il|la|le) (.+)$/);
  const match=q.match(/^(?:ma |e |anche )?(?:quant[ei]|quant[oa]|quanti pezzi di) (.+?) (?:ho|mi restano|mi sono rimast[ei]|sono rimast[ei]|ci sono)(?: (?:in|nella) dispensa)?(?: .*)?$/),follow=/^(?:ma |e )?(?:sono tutt[ei]|anche il riso cotto)(?: (.*))?$/.exec(q);
- let name=match?.[1]||follow?.[1]||correction?.[1];if(!name&&recentInventory&&q==='anche il riso cotto')name='riso cotto';if(!name)return null;
+ let name=match?.[1]||follow?.[1]||correction?.[1];if(name&&/^(?:me ne|ne|me)$/.test(name)){const tail=q.match(/(?:rimast[ei]|rimangono|restano) (?:di|del|della|delle) (.+)$/);if(!tail)return null;name=tail[1];}if(!name&&recentInventory&&q==='anche il riso cotto')name='riso cotto';if(!name)return null;
  if(correction)return 'Intendi '+name+'? Controlla l’eventuale proposta già preparata; se vuoi ripeterla o modificarla, indica l’operazione e la quantità. Nessuna nuova modifica eseguita.';
  name=name.replace(/^(?:le|la|il|lo|i|gli) /,'').replace(/^uovo$/,'uova');
  const rows=snapshot?.profile?.plannerV72?.pantry||[],foods=snapshot?.foods||[],aliases=snapshot?.profile?.coachFoodAliasesV871||[];
