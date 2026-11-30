@@ -183,20 +183,26 @@ module.exports=async function handler(req,res){
  if(body.inventoryInterpretV88!==undefined){const {question,target,context}=body.inventoryInterpretV88||{};if(body.aiConsent!==true||body.pantryConsentV88!==true)return res.status(403).json({error:'Consenso non attivo'});if(typeof question!=='string'||question.length>1200||!['pantry','shopping'].includes(target)||!Array.isArray(context)||JSON.stringify(context).length>8000||Router.restricted(question))return res.status(400).json({error:'Richiesta non valida'});const result=await Router.interpretInventoryV88({question,target,context,env:process.env,fetcher:fetch});const appUsage=await recordV8(result.trace);return res.status(result.status).json({plan:result.plan,usage:usageMeta(result.usage),usageComplete:result.usageComplete,providerCalls:result.trace,appUsage});}
  if(body.pantryInterpretV871!==undefined){if(body.aiConsent!==true)return res.status(403).json({error:'Consenso AI non attivo'});const {question,target}=body.pantryInterpretV871||{};const Pantry=require('../pantry-v86.js');if(typeof question!=='string'||question.length>1200||!['pantry','shopping'].includes(target)||Router.restricted(question)||Pantry.fallbackTarget(question)!==target&&/\b(?:ricett\w*|diario|menu)\b/i.test(question))return res.status(400).json({error:'Comando organizzativo non valido'});const result=await Router.interpretPantry({question,target,env:process.env,fetcher:fetch});const appUsage=await recordV8(result.trace);return res.status(result.status).json({plan:result.plan,usage:usageMeta(result.usage),usageComplete:result.usageComplete,providerCalls:result.trace,appUsage,reference:null});}
  if(body.usageOnly===true){let appUsage=null;try{appUsage=await (v8Usage&&Usage.readBreakdown?Usage.readBreakdown(usageKey,{env:process.env,fetcher:fetch}).catch(()=>Usage.read(usageKey,{env:process.env,fetcher:fetch})):Usage.read(usageKey,{env:process.env,fetcher:fetch}));}catch{console.warn('[CoachUsage] Aggregate unavailable');}return res.status(200).json({appUsage,reference:v8Usage?null:Usage.reference(MODEL,process.env),model:usageKey,...(v8Usage?{providerCatalogV871:Router.configuredModels(process.env)}:{})});}
+ if(body.aiConsent!==true)
+  return res.status(403).json({
+   code:'COACH_AI_CONSENT_REQUIRED',
+   error:'Consenso AI non attivo',
+   providerCalls:[]
+  });
  if(body.foodLookup!==undefined)return res.status(410).json({error:'La ricerca USDA online non è più attiva. Usa il Master DB locale.'});
  if(body.attachmentsV81!==undefined&&body.extractV81!==true)return res.status(400).json({error:'Gli allegati si leggono una sola volta con la funzione dedicata.'});
  if(body.extractV81===true){
   if(body.aiConsent!==true)return res.status(403).json({error:'Consenso AI non attivo'});
   const attachments=Router.attachmentsInput(body.attachmentsV81);if(!attachments)return res.status(400).json({error:'Allegati non validi o troppo grandi'});
   const question=typeof body.question==='string'?body.question.trim():'';if(question.length>3000)return res.status(400).json({error:'Domanda troppo lunga'});
-  const allowExternal=v8&&body.externalV8===true&&body.careProtectedV81!==true&&body.policy?.organizationalOnly!==true&&body.personalV81===false&&body.personalV8!==true&&body.privateV81!==true&&!Router.restricted(question+' '+attachments.filter(x=>x.kind==='text').map(x=>x.text).join(' '));
+  const allowExternal=false;
   const result=await Router.extract({attachments,question,env:process.env,fetcher:fetch,allowExternal});const appUsage=await recordV8(result.trace);
   return res.status(result.status).json({...(result.status===200?{attachmentText:result.attachmentText,attachmentUncertainties:result.attachmentUncertainties}:{error:result.error}),usage:usageMeta(result.usage),usageComplete:result.usageComplete,providerCalls:result.trace,appUsage,reference:null});
  }
  if(body.semanticV8!==undefined){
   if(body.aiConsent!==true)return res.status(403).json({error:'Consenso AI non attivo'});
   const input=Router.semanticInput(body.semanticV8);if(!input)return res.status(400).json({error:'Ingredienti non validi'});
-  const allowExternal=v8&&body.externalV8===true&&body.careProtectedV81!==true&&body.policy?.organizationalOnly!==true&&body.personalV8!==true&&body.privateV81!==true&&!input.some(i=>Router.restricted(i.name+' '+i.raw+' '+(i.context||'')));
+  const allowExternal=false;
   const result=await Router.semantic({input,env:process.env,fetcher:fetch,allowExternal});const appUsage=await recordV8(result.trace);
   return res.status(result.status).json({items:result.items,usage:usageMeta(result.usage),usageComplete:result.usageComplete,providerCalls:result.trace,appUsage,reference:null,...(result.status!==200?{error:'Risoluzione semantica temporaneamente non disponibile'}:{})});
  }
@@ -249,7 +255,7 @@ module.exports=async function handler(req,res){
   if(v8){
    if(body.aiConsent!==true)return res.status(403).json({error:'Consenso AI non attivo'});
    const isolated=body.genericV871===true&&Router.genericQuestion(question)&&!history.length&&!tools?.length&&!trace.length&&!attachmentText&&!recipeContext&&Object.keys(dynamic).every(k=>k==='date'||k==='lastPass');
-   const allowExternal=safety.allowExternal!==false&&body.externalV8===true&&body.privateV81!==true&&!operationContext&&!policy.organizationalOnly&&!Router.restricted(question+' '+history.map(x=>x.content).join(' '))&&(body.genericV871===true?isolated:!Object.values(scopes).some(Boolean));
+   const allowExternal=safety.allowExternal!==false&&body.externalV8===true&&body.privateV81!==true&&!operationContext&&!policy.organizationalOnly&&!Router.restricted(question+' '+history.map(x=>x.content).join(' '))&&isolated&&!Object.values(scopes).some(Boolean);
    const validate=c=>{const calls=c?.message?.tool_calls;if(!Array.isArray(calls)||!calls.length)return true;if(!tools||c.finish_reason==='length'||calls.length>3)return false;try{return calls.every(call=>{const args=JSON.parse(call.function?.arguments);return call.type==='function'&&/^[-a-zA-Z0-9_]{1,100}$/.test(call.id||'')&&allowedModelCall(call.function?.name,args,scopes,policy)&&(!modern||Smart.callFitsDefinitions(call.function?.name,args,tools))&&(!intent||call.function?.name!=='nutritrace_prepare'||Smart.intentAllows(intent,args.operation));});}catch{return false;}};
    routed=await Router.complete({env:process.env,fetcher:fetch,messages,tools,output,question,allowExternal,review:!informational&&round===0&&!policy.organizationalOnly&&(!Object.values(scopes).some(Boolean)||isolated),validate,signal:controller.signal});
    if(!routed.ok){const appUsage=await recordV8(routed.trace);return res.status(routed.status).json({code:routed.status===429?'COACH_RATE_LIMIT':'COACH_PROVIDER_UNAVAILABLE',error:'I provider autorizzati non sono disponibili in questo momento. Le funzioni locali restano disponibili.',usage:usageMeta(routed.usage),usageComplete:routed.usageComplete,appUsage,reference:null,providerCalls:routed.trace});}

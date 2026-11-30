@@ -466,7 +466,7 @@ async function callVision(key, model, image, attempt) {
       'X-Title': 'NutriTrace Vision'
     },
 
-    body: JSON.stringify(body),
+    body: JSON.stringify({...body,provider:{data_collection:'deny',zdr:true,max_price:{prompt:0,completion:0}}}),
 
     signal: AbortSignal.timeout(50000)
   });
