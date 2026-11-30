@@ -1,0 +1,366 @@
+{
+  "product": "Indice NutriTrace A–E",
+  "version": "9.1.0",
+  "generatedAt": "2026-11-30T18:00:28.702368+00:00",
+  "baseCommit": "90de003a1e848a227eb7ee760db0d2a635cc3aad",
+  "status": "PASS",
+  "scope": "Derived index, immutable original Master, provenance, shared UI integration and complete local regression. This report precedes ZIP packaging; installation generates its own separate run receipt. No claim that live Coach defects are resolved.",
+  "runtime": {
+    "node": "v24.22.3",
+    "heapOverride": false,
+    "nodeOptions": null,
+    "react": "18.3.1",
+    "jsdom": "26.1.0"
+  },
+  "node": {
+    "tests": 1004,
+    "pass": 1004,
+    "fail": 0,
+    "cancelled": 0,
+    "skipped": 0,
+    "todo": 0,
+    "durationMs": 23670.167048,
+    "command": "node --test tests/*.test.js",
+    "files": 88
+  },
+  "dom": {
+    "suites": [
+      {
+        "test": "tests/dom-coach-v81.cjs",
+        "status": "PASS",
+        "checks": [
+          {
+            "name": "Coach mounts, plus and microphone coexist; standalone greeting uses zero AI calls",
+            "status": "PASS"
+          },
+          {
+            "name": "Exact incident recipe: only unresolved fields sent; edible mass and both verified cards preserved",
+            "status": "PASS"
+          },
+          {
+            "name": "Usage popup reports input/output and per-provider trace without a fictitious unified quota",
+            "status": "PASS"
+          },
+          {
+            "name": "Text file extraction and direct transcription remain local and spend zero AI tokens",
+            "status": "PASS"
+          },
+          {
+            "name": "Photo is read once; follow-up reuses text and stores no image bytes in chat/export state",
+            "status": "PASS"
+          },
+          {
+            "name": "Prior local diabetes declaration survives prompt pruning, blocks advice and allows information",
+            "status": "PASS"
+          },
+          {
+            "name": "All operations leave the existing user nutrition data unchanged",
+            "status": "PASS"
+          }
+        ],
+        "generatedAt": "2026-11-30T17:55:22.330Z",
+        "limitations": [
+          "No live model quality/token/quota measurement",
+          "No real browser visual/device camera validation",
+          "Image codec and canvas mocked; actual attachment pipeline and UI exercised"
+        ]
+      },
+      {
+        "test": "tests/dom-coach-v872.cjs",
+        "status": "PASS",
+        "checks": [
+          {
+            "name": "Export replay: add, subtract, remove, set and read through actual confirmations, with no AI calls",
+            "status": "PASS"
+          },
+          {
+            "name": "Context correction changes the mentioned flour, keeps milk and never needs cloud consent",
+            "status": "PASS"
+          },
+          {
+            "name": "Conversational undo waits for its own confirmation and marks the original action undone",
+            "status": "PASS"
+          },
+          {
+            "name": "Legacy applied history is audited against current storage, then the final contextual correction really saves",
+            "status": "PASS"
+          },
+          {
+            "name": "Real DB rice excludes cooked archive entries; contextual apples and bananas keep count and signs",
+            "status": "PASS"
+          },
+          {
+            "name": "Real DB partial purchases preserve aliases, missing amounts and idempotence",
+            "status": "PASS"
+          },
+          {
+            "name": "V873 exact natural-language audit, contextual set, scoped undo and remaining purchases",
+            "status": "PASS"
+          },
+          {
+            "name": "V874 exact quantifier, typo, count and redo with verified UI receipts",
+            "status": "PASS"
+          },
+          {
+            "name": "Failed storage writes leave pantry unchanged and cannot display applied success",
+            "status": "PASS"
+          },
+          {
+            "name": "Text-only AI success claim is blocked without a mutation receipt",
+            "status": "PASS"
+          },
+          {
+            "name": "A revised recipe table is preserved and verified without being mistaken for a pantry receipt",
+            "status": "PASS"
+          },
+          {
+            "name": "Backend rejection and unknown connection outcomes are not reported as verified AI deliveries",
+            "status": "PASS"
+          },
+          {
+            "name": "Usage dialog keeps accounting and removes every paid-token connection probe",
+            "status": "PASS"
+          }
+        ],
+        "generatedAt": "2026-11-30T17:58:21.932Z",
+        "limitations": [
+          "Does not verify live AI quality, account quotas or deployed configuration.",
+          "Does not verify service-worker lifecycle, actual device layout, image codecs or camera."
+        ]
+      },
+      {
+        "test": "tests/dom-coach-v89.cjs",
+        "status": "PASS",
+        "checks": [
+          {
+            "name": "V88 conversation: first-turn purchase, contextual arithmetic, counts, cooked/raw foods, mixed change, undo/redo and reload",
+            "status": "PASS"
+          },
+          {
+            "name": "Structured clarification survives an intermediate stock question and reload; one-word answer completes only the missing operation",
+            "status": "PASS"
+          },
+          {
+            "name": "Replacing or cancelling an unconfirmed proposal disables old cards and preserves storage",
+            "status": "PASS"
+          },
+          {
+            "name": "Provider failure stays an operational failure; no free-chat success or storage change",
+            "status": "PASS"
+          },
+          {
+            "name": "Malformed read output cannot be presented as an absent food or executed as a write",
+            "status": "PASS"
+          },
+          {
+            "name": "Typed proposal editor changes quantity and direction; confirmation uses the edited plan",
+            "status": "PASS"
+          },
+          {
+            "name": "Revoking AI consent or pantry sharing during an in-flight interpretation blocks proposals and keeps usage evidence",
+            "status": "PASS"
+          },
+          {
+            "name": "Shopping reads expose the remaining amount and honor explicit scope when both pantry and shopping are mentioned",
+            "status": "PASS"
+          },
+          {
+            "name": "A recipe topic prevents unrelated pantry undo, TTS controls retain pause/resume, and discard closes pending slots",
+            "status": "PASS"
+          },
+          {
+            "name": "Final review: operational audits retain pending slots through reload and confirmation, while a topic change closes them",
+            "status": "PASS"
+          },
+          {
+            "name": "Final review: typed editor blocks stale confirmation, cancels draft edits and persists the reviewed plan across reload",
+            "status": "PASS"
+          }
+        ],
+        "generatedAt": "2026-11-30T17:58:21.914Z",
+        "limitations": [
+          "Mock plans do not measure live LLM interpretation quality, quotas or deployment configuration.",
+          "jsdom does not test service-worker updates, native camera, image codecs or device layout.",
+          "Speech synthesis is mocked: the test verifies UI play/pause/resume/stop transitions, not native audio playback."
+        ]
+      },
+      {
+        "test": "tests/dom-recipe-v89.cjs",
+        "status": "PASS",
+        "checks": [
+          {
+            "name": "Exported 540 g variant is revised once to a verified 590 g variant using real food data",
+            "status": "PASS"
+          },
+          {
+            "name": "Ignoring the target twice stops the loop and preserves truthful failure feedback",
+            "status": "PASS"
+          },
+          {
+            "name": "Editing the actual variant card refreshes the comparison and clears stale success text locally",
+            "status": "PASS"
+          }
+        ],
+        "generatedAt": "2026-11-30T17:55:33.492Z",
+        "limitations": [
+          "Does not evaluate live model quality, deployment, account quotas or actual cooking results.",
+          "Does not verify browser layout or service-worker update lifecycle."
+        ]
+      },
+      {
+        "test": "tests/dom-index-v90.cjs",
+        "status": "PASS",
+        "checks": [
+          {
+            "name": "The complete derived archive loads once without AI calls or changes to personal records",
+            "status": "PASS"
+          },
+          {
+            "name": "Every real Master import agrees with its indexed grade and status without replacing nutrients",
+            "status": "PASS"
+          },
+          {
+            "name": "V91 method details expose combined sources and preserve nonquantified original declarations",
+            "status": "PASS"
+          },
+          {
+            "name": "Master search and food detail expose the same grade with a visible estimate and the new name",
+            "status": "PASS"
+          },
+          {
+            "name": "Archive and a real diary save retain the original nutrient values and classified identity",
+            "status": "PASS"
+          },
+          {
+            "name": "Statistics include estimates visibly, exclusion updates coverage, and returning the choice restores counts",
+            "status": "PASS"
+          },
+          {
+            "name": "Mounted statistics refresh after index availability changes without editing food storage",
+            "status": "PASS"
+          },
+          {
+            "name": "A manual nutrient edit cannot keep a stale derived grade and cancellation preserves saved values",
+            "status": "PASS"
+          },
+          {
+            "name": "Classification views issue no AI requests and preserve all personal-environment sentinels",
+            "status": "PASS"
+          }
+        ],
+        "generatedAt": "2026-11-30T17:55:48.689Z",
+        "limitations": [
+          "jsdom verifies DOM behavior; it does not measure painted layout or native service-worker lifecycle.",
+          "These tests verify consistency and provenance, not clinical validity or predictive accuracy of estimated grades."
+        ]
+      }
+    ],
+    "totalChecks": 43,
+    "failed": 0,
+    "allMasterImportsChecked": 38230
+  },
+  "database": {
+    "records": 38230,
+    "letters": 21760,
+    "withoutLetter": 16470,
+    "letterCoverage": 0.5691865027465342,
+    "statusCounts": {
+      "calculated": 284,
+      "bounded": 2,
+      "estimated": 21474,
+      "excluded": 1116,
+      "insufficient": 14335,
+      "incoherent": 1019
+    },
+    "sourceFingerprint": "b5369e5a163ed4d60f9bd6d86b02e917dba6cc5ae78a85d8ce65122c80f906a2",
+    "masterTrackedChanges": 0,
+    "productionCoachTrackedChanges": 0,
+    "verificationCommand": "node scripts/build-nutritrace-index-v90.js --verify"
+  },
+  "comparison": {
+    "baselineLetters": 19161,
+    "gained": 3493,
+    "lost": 894,
+    "changedLetter": 218,
+    "unchangedLetter": 18049,
+    "stillWithoutLetter": 15576,
+    "net": 2599,
+    "report": "docs/index-v91-comparison.json",
+    "remainingRecordsReport": "docs/index-v91-remaining.json"
+  },
+  "memory": {
+    "beforeDictionaryBytes": 28576122,
+    "afterDictionaryBytes": 13955227,
+    "sharedTexts": 281,
+    "losslessExpandedRows": 38230,
+    "heapLimitRaised": false,
+    "harnessLifecycle": "DOM suites release completed app fixtures after collecting errors and warnings. Assertions and multi-turn/reload scenarios are preserved.",
+    "limitation": "This is Node/jsdom verification, not a mobile browser memory measurement."
+  },
+  "mathematicalValidation": {
+    "file": "docs/index-v91-inference-validation.json",
+    "recordsSelected": 5000,
+    "preMaskExclusions": 354,
+    "eligibleComparisons": 31728,
+    "returnedIntervals": 21352,
+    "containedPoints": 21348,
+    "missesRetained": 4,
+    "pointEstimates": 61,
+    "originalUnknownDeclarations": 398,
+    "derivedUnknownBounds": 170,
+    "unknownIntegrityViolations": 0,
+    "limitation": "Internal containment with frequently broad intervals; not independent overall grade accuracy or clinical validation."
+  },
+  "donorValidation": {
+    "file": "docs/index-v91-validation.json",
+    "recordsSelected": 800,
+    "limitation": "Internal held-out comparison of eligible fields, not overall grade accuracy."
+  },
+  "verifiedCodeSha256": {
+    "app.js": "706ce5b986a12c3f27b5ce4565e55f2177840bf53f90dd8923d684902ab748b8",
+    "data/derived/nutritrace-index-v90.json": "52acb63716ab42a31f154188548a5e63d87aa72204ad0b50785798b5cc6c9f82",
+    "diary-actions-v73.js": "2e11b81bc51bd1eb11e761ec24068365b2a1a4a6169878d7de0e9ef1ebcaedd1",
+    "food-quality-v73.css": "1b1f9b618fab70b0444c054a81bd47aa017c05e7f675e804b85bc14e0fc26bae",
+    "food-quality-v73.js": "e87f9b020bbd6d193acb014484a40ae5c63815cbc20062334cbf8206fc57cae7",
+    "index.html": "6fc652f58c295e7123eb539dd7b223a1b06479c3b7fe8197b76e806d88159f32",
+    "nutritrace-index-client-v90.js": "57971a0d57b111d050cc36da6583961596609680ac090ba871859a87ac3ae66d",
+    "scripts/abcde-beverages-v91.js": "463e70ab3a3cb6ea8eb3e2cfa68580f91a3b0263b8318a9c1e76d4af89b8133d",
+    "scripts/abcde-core-v90.js": "3cf5f02fdc43c33d392b0a126a8cac27359b5ea7fc9aecd1d99ccd7879a4b27a",
+    "scripts/abcde-estimates-v90.js": "6c73737cc71223b56c5d8523b4ad47b9f6c347ea7ab062b2bd1584d72ebc5061",
+    "scripts/abcde-inference-v91.js": "75bdaa576f5b4be126a2dbb1c660c38a17970193b66aaf95e265a638f1ac950b",
+    "scripts/abcde-taxonomy-v90.js": "2b3c9facb2de7f185572aeb58846d229a4deadc2aff1f5f5f636ce6d251864f3",
+    "scripts/audit-index-v91.js": "18ebbf8f9326d5225e59414a66ee9bd699077675b8698065de6667f90b5ed769",
+    "scripts/build-nutritrace-index-v90.js": "13dc8f279e8ecc1e560f963257af508039de862941f558ab6c4b0c183458d8aa",
+    "scripts/package-index-v91.py": "a6cdc691d1d99c4a4b1ec3575d01abdbe02b4a8dd7d46448edd20ab59135ae90",
+    "scripts/validate-inference-v91.js": "5b435d41e6588fc40b1f617438572dbb96df6dae30ef3ec1d29c413ee0f7c02e",
+    "sw.js": "fa7fdc8a4b900c31418019b5b7f7a788fb685946b7208e1a1bebf964646b2e7f",
+    "tests/abcde-beverages-v91.test.js": "54e24eb02f304162e99475d06e933f2599787e4b26f56d48e39d2ef0affb3273",
+    "tests/abcde-core-v90.test.js": "eddbd780669133727afea1e3963435d8ca45890a2b9f2a3e0359a6ce59281d97",
+    "tests/abcde-core-v91.test.js": "e9c083b8863655bfede8190fd251f8277769250a1f4e3017b15be4c5d785064b",
+    "tests/abcde-estimates-v90.test.js": "15cb5ab7e7845b004ca17a9b4e062a71d2ef80b72476c18ecba666cdb31d61cf",
+    "tests/abcde-inference-v91.test.js": "175c90dcdae3ffb3fded9c164bdc00498f75bbad7e877f8f6be3c7a0071650e7",
+    "tests/abcde-taxonomy-v90.test.js": "1feb259c4eca7ce8664801935daf7fb2fa38f4f354708a3acc549860ce58bec7",
+    "tests/abcde-taxonomy-v91.test.js": "5647d02a00d73f7b546df4eccb667afe6eb919be3b9768f644940a6354c387e3",
+    "tests/dom-coach-v872.cjs": "5663271cfdea428643333ac29f6b4e2f00ac0ccfa4e7d350edd883311beb2318",
+    "tests/dom-coach-v89.cjs": "0fabe92ff5a01f2c4bc5f223489ba79c790309f8dabdcc3aaecaa5e3d777cd4e",
+    "tests/dom-index-v90.cjs": "34eec22dcae0e7d495ff6827dabfbcb3d8536bbf104735eb92b540ecf554bee5",
+    "tests/index-client-v90.test.js": "befe4fc3b471a25a94797817840915db37f91b32896b0246f7f21f0534020033",
+    "tests/index-v90-db.test.js": "75e62df9f1ba6518f4615564d6fe305852f91dad1573d8f056f5afbced247dea",
+    "tests/index-v91-integration.test.js": "b369ee77ed51091dd3cfc12a107fc84f2ea4df76bc2662868facc27a2aa0c61d"
+  },
+  "liveModelsTested": false,
+  "aiRequestsForIndex": 0,
+  "nativeBrowserTested": false,
+  "resolvedDuringQa": [
+    "Text dictionary preserves all evidence while removing repeated prose and citations from the serialized archive.",
+    "Multi-app DOM fixtures no longer retain every completed window until the end of the suite. No heap override, skipped assertion or removed scenario."
+  ],
+  "limitations": [
+    "56.92% of original records have a letter; every remaining record retains a reason.",
+    "21474 of 21760 letters are estimated. NutriTrace A–E is not official Nutri-Score.",
+    "Four held-out interval misses are retained in the report.",
+    "jsdom does not validate native PWA updates, actual device rendering, camera or mobile memory.",
+    "AI providers, quotas and live model quality were not tested.",
+    "Automated PASS verifies the enumerated checks and does not guarantee absence of every possible defect."
+  ]
+}

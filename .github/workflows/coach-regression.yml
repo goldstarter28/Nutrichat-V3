@@ -1,0 +1,48 @@
+name: Coach regression
+
+on:
+  push:
+    branches: [main, 'fix/**', 'feature/**']
+    paths: ['*.js', 'api/**', 'tests/**', 'data/**', 'config/**', 'index.html', '*.css', '.github/workflows/coach-regression.yml']
+  pull_request:
+    paths: ['*.js', 'api/**', 'tests/**', 'data/**', 'config/**', 'index.html', '*.css', '.github/workflows/coach-regression.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: coach-regression-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: tests/qa-runtime/package-lock.json
+      - name: Syntax and complete Node regression suite
+        run: |
+          for file in *.js api/*.js; do node --check "$file"; done
+          node --test tests/*.test.js
+      - name: Install isolated integration test runtime
+        run: npm ci --prefix tests/qa-runtime --ignore-scripts --no-audit --no-fund
+      - name: React integration with bundled food database and simulated remote responses
+        env:
+          NUTRITRACE_JSDOM: ${{ github.workspace }}/tests/qa-runtime/node_modules/jsdom
+          NUTRITRACE_REACT_VENDOR: ${{ github.workspace }}/tests/qa-runtime/node_modules
+        run: |
+          node tests/dom-coach-v81.cjs
+          node tests/dom-coach-v872.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: coach-regression-results
+          path: |
+            docs/qa-dom-v81.json
+            docs/qa-dom-v872.json

@@ -148,6 +148,17 @@ test('V5 app assets use fresh network responses and update the application cache
   assert.equal(await sw.stored(sw.currentCache, './diary-v5.js'), 'network:/diary-v5.js');
 });
 
+test('V872 pantry parser refreshes with the Coach and has a current-cache offline fallback', async () => {
+  const sw = worker();
+  sw.seed(sw.currentCache, './pantry-v86.js', 'old parser');
+  const result = await sw.request('./pantry-v86.js');
+  assert.equal(await result.response.text(), 'network:/pantry-v86.js');
+  assert.equal(sw.calls.fetch[0].init.cache, 'no-store');
+  assert.equal(await sw.stored(sw.currentCache, './pantry-v86.js'), 'network:/pantry-v86.js');
+  sw.network(async () => { throw new Error('offline'); });
+  assert.equal(await (await sw.request('./pantry-v86.js')).response.text(), 'network:/pantry-v86.js');
+});
+
 test('offline app code falls back to its cached version', async () => {
   const sw = worker({ network: async () => { throw new Error('offline'); } });
   sw.seed(sw.currentCache, './goals-wizard-v5.js', 'cached wizard code');

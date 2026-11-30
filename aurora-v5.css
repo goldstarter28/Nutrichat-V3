@@ -303,3 +303,13 @@ html[data-theme=dark] .v5-wizard-backdrop input:not([type=radio]):not([type=chec
 .v734-chart-hint{margin:8px 0;}
 .v734-expand{margin:6px 0;}
 
+
+/* V7.3.8: only the two green compact capture buttons. Keep heading and buttons in one row. */
+.v5-quick-diary .v5-composer-heading{display:flex;flex-wrap:nowrap;align-items:center;gap:8px;min-width:0}
+.v5-quick-diary .v5-composer-heading>div:first-child{flex:1 1 0;min-width:0;overflow-wrap:anywhere}
+.v5-quick-diary .v5-capture-buttons{display:flex;flex:0 0 auto;flex-wrap:nowrap;align-items:center;gap:6px;max-width:100%}
+.v5-quick-diary .v5-capture-buttons>.v5-icon-button{box-sizing:border-box;flex:0 0 auto;width:56px;height:56px;min-width:0;min-height:0;padding:0;aspect-ratio:1;border-radius:14px;color:#fff}
+.v5-quick-diary .v5-capture-buttons>.v5-icon-button .a-icon{width:27px;height:27px}
+@media(max-width:600px){.v5-quick-diary .v5-capture-buttons{gap:4px}.v5-quick-diary .v5-capture-buttons>.v5-icon-button{width:clamp(44px,13.4vw,54px);height:clamp(44px,13.4vw,54px);border-radius:12px}.v5-quick-diary .v5-capture-buttons>.v5-icon-button .a-icon{width:clamp(22px,6.6vw,27px);height:clamp(22px,6.6vw,27px)}}
+@media(max-width:340px){.v5-quick-diary .v5-composer-heading{gap:5px}.v5-quick-diary .v5-composer-heading h2{font-size:18px!important}}
+

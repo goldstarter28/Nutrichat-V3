@@ -1,0 +1,223 @@
+{
+  "version": "8.9.0",
+  "generatedAt": "2026-11-30T01:26:16.894844+00:00",
+  "baseCommit": "581cda29f423a4619fc5b80df7145f981ff39a92",
+  "scope": "Local production code, full bundled food database, real React UI events and persisted fixtures. Provider and storage failure responses are controlled test doubles. No live provider calls.",
+  "historyReviewed": {
+    "exports": 6,
+    "messages": 302,
+    "priorVersion": "8.8.0"
+  },
+  "baseline": {
+    "nodePassed": 814,
+    "nodeFailed": 0,
+    "meaning": "Existing tests passed before the newly reproduced failures were fixed; this was not evidence that the reported conversations worked."
+  },
+  "node": {
+    "command": "node --test tests/*.test.js",
+    "status": "PASS",
+    "tests": 876,
+    "passed": 876,
+    "failed": 0,
+    "skipped": 0
+  },
+  "dom": [
+    {
+      "script": "tests/dom-coach-v81.cjs",
+      "status": "PASS",
+      "passed": 7,
+      "checks": [
+        {
+          "name": "Coach mounts, plus and microphone coexist; standalone greeting uses zero AI calls",
+          "status": "PASS"
+        },
+        {
+          "name": "Exact incident recipe: only unresolved fields sent; edible mass and both verified cards preserved",
+          "status": "PASS"
+        },
+        {
+          "name": "Usage popup reports input/output and per-provider trace without a fictitious unified quota",
+          "status": "PASS"
+        },
+        {
+          "name": "Text file extraction and direct transcription remain local and spend zero AI tokens",
+          "status": "PASS"
+        },
+        {
+          "name": "Photo is read once; follow-up reuses text and stores no image bytes in chat/export state",
+          "status": "PASS"
+        },
+        {
+          "name": "Prior local diabetes declaration survives prompt pruning, blocks advice and allows information",
+          "status": "PASS"
+        },
+        {
+          "name": "All operations leave the existing user nutrition data unchanged",
+          "status": "PASS"
+        }
+      ],
+      "limitations": [
+        "No live model quality/token/quota measurement",
+        "No real browser visual/device camera validation",
+        "Image codec and canvas mocked; actual attachment pipeline and UI exercised"
+      ]
+    },
+    {
+      "script": "tests/dom-coach-v872.cjs",
+      "status": "PASS",
+      "passed": 13,
+      "checks": [
+        {
+          "name": "Export replay: add, subtract, remove, set and read through actual confirmations, with no AI calls",
+          "status": "PASS"
+        },
+        {
+          "name": "Context correction changes the mentioned flour, keeps milk and never needs cloud consent",
+          "status": "PASS"
+        },
+        {
+          "name": "Conversational undo waits for its own confirmation and marks the original action undone",
+          "status": "PASS"
+        },
+        {
+          "name": "Legacy applied history is audited against current storage, then the final contextual correction really saves",
+          "status": "PASS"
+        },
+        {
+          "name": "Real DB rice excludes cooked archive entries; contextual apples and bananas keep count and signs",
+          "status": "PASS"
+        },
+        {
+          "name": "Real DB partial purchases preserve aliases, missing amounts and idempotence",
+          "status": "PASS"
+        },
+        {
+          "name": "V873 exact natural-language audit, contextual set, scoped undo and remaining purchases",
+          "status": "PASS"
+        },
+        {
+          "name": "V874 exact quantifier, typo, count and redo with verified UI receipts",
+          "status": "PASS"
+        },
+        {
+          "name": "Failed storage writes leave pantry unchanged and cannot display applied success",
+          "status": "PASS"
+        },
+        {
+          "name": "Text-only AI success claim is blocked without a mutation receipt",
+          "status": "PASS"
+        },
+        {
+          "name": "A revised recipe table is preserved and verified without being mistaken for a pantry receipt",
+          "status": "PASS"
+        },
+        {
+          "name": "Backend rejection and unknown connection outcomes are not reported as verified AI deliveries",
+          "status": "PASS"
+        },
+        {
+          "name": "Usage dialog keeps accounting and removes every paid-token connection probe",
+          "status": "PASS"
+        }
+      ],
+      "limitations": [
+        "Does not verify live AI quality, account quotas or deployed configuration.",
+        "Does not verify service-worker lifecycle, actual device layout, image codecs or camera."
+      ]
+    },
+    {
+      "script": "tests/dom-coach-v89.cjs",
+      "status": "PASS",
+      "passed": 11,
+      "checks": [
+        {
+          "name": "V88 conversation: first-turn purchase, contextual arithmetic, counts, cooked/raw foods, mixed change, undo/redo and reload",
+          "status": "PASS"
+        },
+        {
+          "name": "Structured clarification survives an intermediate stock question and reload; one-word answer completes only the missing operation",
+          "status": "PASS"
+        },
+        {
+          "name": "Replacing or cancelling an unconfirmed proposal disables old cards and preserves storage",
+          "status": "PASS"
+        },
+        {
+          "name": "Provider failure stays an operational failure; no free-chat success or storage change",
+          "status": "PASS"
+        },
+        {
+          "name": "Malformed read output cannot be presented as an absent food or executed as a write",
+          "status": "PASS"
+        },
+        {
+          "name": "Typed proposal editor changes quantity and direction; confirmation uses the edited plan",
+          "status": "PASS"
+        },
+        {
+          "name": "Revoking AI consent or pantry sharing during an in-flight interpretation blocks proposals and keeps usage evidence",
+          "status": "PASS"
+        },
+        {
+          "name": "Shopping reads expose the remaining amount and honor explicit scope when both pantry and shopping are mentioned",
+          "status": "PASS"
+        },
+        {
+          "name": "A recipe topic prevents unrelated pantry undo, TTS controls retain pause/resume, and discard closes pending slots",
+          "status": "PASS"
+        },
+        {
+          "name": "Final review: operational audits retain pending slots through reload and confirmation, while a topic change closes them",
+          "status": "PASS"
+        },
+        {
+          "name": "Final review: typed editor blocks stale confirmation, cancels draft edits and persists the reviewed plan across reload",
+          "status": "PASS"
+        }
+      ],
+      "limitations": [
+        "Mock plans do not measure live LLM interpretation quality, quotas or deployment configuration.",
+        "jsdom does not test service-worker updates, native camera, image codecs or device layout.",
+        "Speech synthesis is mocked: the test verifies UI play/pause/resume/stop transitions, not native audio playback."
+      ]
+    },
+    {
+      "script": "tests/dom-recipe-v89.cjs",
+      "status": "PASS",
+      "passed": 3,
+      "checks": [
+        {
+          "name": "Exported 540 g variant is revised once to a verified 590 g variant using real food data",
+          "status": "PASS"
+        },
+        {
+          "name": "Ignoring the target twice stops the loop and preserves truthful failure feedback",
+          "status": "PASS"
+        },
+        {
+          "name": "Editing the actual variant card refreshes the comparison and clears stale success text locally",
+          "status": "PASS"
+        }
+      ],
+      "limitations": [
+        "Does not evaluate live model quality, deployment, account quotas or actual cooking results.",
+        "Does not verify browser layout or service-worker update lifecycle."
+      ]
+    }
+  ],
+  "domTotal": {
+    "passed": 34,
+    "failed": 0
+  },
+  "liveProvidersTested": false,
+  "dbRecordsModified": false,
+  "nutriScoreImplemented": false,
+  "limitations": [
+    "No live model-quality, rate-limit, quota or account availability claim.",
+    "No real-browser service-worker update lifecycle, camera hardware, microphone or speech-synthesis device test.",
+    "Recipe mass is ingredient-derived unless final yield is measured; counts and liquid conversions expose their assumptions.",
+    "Existing saved erroneous recipes are not silently rewritten.",
+    "Nutri-Score per food remains an explicit backlog item in docs/STATO_V8_8.md."
+  ],
+  "verificationNote": "The 11 V8.9 DOM scenarios combine the complete 9-case run with 2 independently reproduced final-review regressions. The installer repeats the entire unfiltered suite against this payload before staging."
+}

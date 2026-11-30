@@ -4,13 +4,24 @@
 'use strict';
 const h=root.React.createElement;
 const escapeRaw=x=>String(x??'');
+// Offline, safe MathML subset. Unknown commands remain visible as text.
+function mathNode(raw,key,display=false){
+ const s=String(raw).slice(0,2500);let i=0,steps=0;
+ const operators={times:'×',cdot:'·',div:'÷',approx:'≈',le:'≤',leq:'≤',ge:'≥',geq:'≥',neq:'≠',pm:'±',to:'→',pi:'π',infty:'∞',sum:'∑',Delta:'Δ'};
+ function group(depth){if(depth>14||++steps>1600)throw Error('Math complexity');if(s[i]!=='{')return atom(depth+1);i++;const a=seq(depth+1,'}');if(s[i]!=='}')throw Error('Missing brace');i++;return h('mrow',null,...a);}
+ function atom(depth){if(depth>14||++steps>1600)throw Error('Math complexity');const c=s[i++];if(c===undefined)return h('mtext',null,'');if(c==='{'){i--;return group(depth+1);}if(c==='\\'){const m=/^[A-Za-z]+/.exec(s.slice(i));const cmd=m?m[0]:s[i++];if(m)i+=cmd.length;if(['frac','dfrac','tfrac'].includes(cmd))return h('mfrac',null,group(depth+1),group(depth+1));if(cmd==='sqrt')return h('msqrt',null,group(depth+1));if(['text','mathrm','mathbf','operatorname'].includes(cmd)){if(s[i]!=='{')throw Error('Text group');i++;let start=i,n=1;while(i<s.length&&n){if(s[i]==='{')n++;else if(s[i]==='}')n--;if(n)i++;}if(n)throw Error('Unclosed text');const t=s.slice(start,i++);return h('mtext',null,t);}if(cmd==='left'||cmd==='right')return atom(depth+1);if(cmd===','||cmd===';'||cmd===' '||cmd==='!')return h('mspace',{width:'.15em'});if(cmd==='%')return h('mo',null,'%');if(operators[cmd])return h('mo',null,operators[cmd]);return h('mtext',null,'\\'+String(cmd||''));}
+ if(/[0-9]/.test(c)){let v=c;while(i<s.length&&/[0-9.,\u202f\u00a0]/.test(s[i]))v+=s[i++];return h('mn',null,v);}if(/[A-Za-z]/.test(c)){let v=c;while(i<s.length&&/[A-Za-z]/.test(s[i]))v+=s[i++];return h('mi',null,v);}if(/\s/.test(c))return h('mspace',{width:'.2em'});return h('mo',null,c);}
+ function seq(depth,end){const nodes=[];while(i<s.length&&s[i]!==end){let a=atom(depth);while(i<s.length&&(s[i]==='^'||s[i]==='_')){const op=s[i++];a=h(op==='^'?'msup':'msub',null,a,group(depth+1));}nodes.push(a);}return nodes;}
+ try{return h('math',{key,display:display?'block':'inline',className:'coach-math','aria-label':s},h('mrow',null,...seq(0)));}catch{return h('span',{key,className:'coach-math-fallback'},s);}
+}
+
 function inline(raw){
  const s=escapeRaw(raw),out=[];
- const rx=/(\*\*[^*\n]+\*\*|__[^_\n]+__|(?<!\*)\*[^*\n]+\*(?!\*)|(?<!_)_[^_\n]+_(?!_)|~~[^~\n]+~~|`[^`\n]+`)/g;
+ const rx=/(\\\([^\n]*?\\\)|\$\$[^\n]*?\$\$|(?<!\$)\$[^$\n]+\$(?!\$)|\*\*[^*\n]+\*\*|__[^_\n]+__|(?<!\*)\*[^*\n]+\*(?!\*)|(?<!_)_[^_\n]+_(?!_)|~~[^~\n]+~~|`[^`\n]+`)/g;
  let last=0,m;
  while((m=rx.exec(s))){
   if(m.index>last)out.push(s.slice(last,m.index));
-  const v=m[0],strong=v.startsWith('**')||v.startsWith('__'),strike=v.startsWith('~~'),code=v.startsWith('`');
+  const v=m[0];if(v.startsWith('\\(')||v.startsWith('$$')||v.startsWith('$')){const n=v.startsWith('\\(')||v.startsWith('$$')?2:1;out.push(mathNode(v.slice(n,-n),m.index,v.startsWith('$$')));last=rx.lastIndex;continue;}const strong=v.startsWith('**')||v.startsWith('__'),strike=v.startsWith('~~'),code=v.startsWith('`');
   out.push(h(strong?'strong':strike?'s':code?'code':'em',{key:m.index},v.slice(strong||strike?2:1,strong||strike?-2:-1)));
   last=rx.lastIndex;
  }
@@ -31,6 +42,7 @@ function tableAt(lines,i){
 }
 function blockStart(lines,i){
  const s=lines[i]||'';
+ if(/^\s*(?:\\\[|\$\$)/.test(s))return true;
  return /^#{1,6}\s+/.test(s)||/^\s*[-*+]\s+/.test(s)||/^\s*\d+[.)]\s+/.test(s)||/^>\s?/.test(s)||/^```/.test(s)||tableAt(lines,i)||/^(\s*---+\s*|\s*\*\s*\*\s*\*\s*)$/.test(s);
 }
 function render(raw){
@@ -39,6 +51,7 @@ function render(raw){
  while(i<lines.length){
   if(!lines[i].trim()){i++;continue;}
   const start=i,s=lines[i];
+  if(/^\s*(?:\\\[|\$\$)/.test(s)){const trim=s.trim(),open=trim.startsWith('\\[')?'\\[':'$$',close=open==='$$'?'$$':'\\]',parts=[trim.slice(open.length)];i++;while(!parts.join('\n').includes(close)&&i<lines.length)parts.push(lines[i++]);const joined=parts.join('\n'),at=joined.indexOf(close);nodes.push(at<0?h('p',{key:start},s+'\n'+parts.slice(1).join('\n')):mathNode(joined.slice(0,at),start,true));if(at>=0&&joined.slice(at+close.length).trim())nodes.push(h('p',{key:'math-tail-'+start},...inline(joined.slice(at+close.length))));continue;}
   if(/^```/.test(s)){
    const lang=s.slice(3).trim().replace(/[^a-z0-9+-]/gi,'').slice(0,30),code=[];
    i++;while(i<lines.length&&!/^```/.test(lines[i]))code.push(lines[i++]);
@@ -84,5 +97,5 @@ function render(raw){
  }
  return h('div',{className:'coach-markdown'},...nodes);
 }
-root.NutriTraceCoachMarkdown=Object.freeze({render,version:'2.1.0'});
+root.NutriTraceCoachMarkdown=Object.freeze({render,version:'2.2.0'});
 })(window);

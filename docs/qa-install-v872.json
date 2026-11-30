@@ -1,0 +1,87 @@
+{
+  "schema": 1,
+  "product": "NutriTrace Coach",
+  "release": "8.7.2",
+  "report_kind": "installer_integration_checks",
+  "performed_on": "2026-11-29",
+  "status": "passed_for_tested_snapshot",
+  "tested_snapshot": {
+    "base_commit": "05e4a12abd79d5f6458bb9ac79fc530b71aa2516",
+    "base_release": "8.7.1",
+    "package_file_count": 19,
+    "package_sha256": "57600a0381e9d741ec574391656b994ec7e2d9311c46c5a57c28deca0422b4f9",
+    "final_release_package": false,
+    "method": "Real Git worktrees created from the base commit; real installer, storage writes, staging and full Node regression suite. No provider API calls or remote writes."
+  },
+  "runtime": {
+    "node": "24.22.3",
+    "python": "3.12.14",
+    "git": "2.56.1"
+  },
+  "checks": [
+    {
+      "id": "compatible_base_preflight",
+      "status": "passed",
+      "observed": "The --check command accepted all 19 payload/local file pairs before installation; no source writes or backup were needed."
+    },
+    {
+      "id": "real_install_complete_suite",
+      "status": "passed",
+      "observed": "The package installed successfully on the exact V8.7.1 base, passed JavaScript syntax verification and the complete Node suite.",
+      "suite": {
+        "tests": 760,
+        "passed": 760,
+        "failed": 0,
+        "skipped": 0
+      }
+    },
+    {
+      "id": "stage_manifest_only",
+      "status": "passed",
+      "observed": "The set of paths staged by --stage was exactly the set in the package manifest; no commit or push occurred."
+    },
+    {
+      "id": "idempotent_repeat",
+      "status": "passed",
+      "observed": "A second --stage installation passed the complete suite again and did not change payload bytes, Git status, staged diff or the set of backup directories."
+    },
+    {
+      "id": "preserve_unrelated_work",
+      "status": "passed",
+      "observed": "An unrelated staged README edit and an unrelated untracked file survived the repeated installation unchanged."
+    },
+    {
+      "id": "unknown_local_content",
+      "status": "passed",
+      "observed": "A local pantry source edit was rejected by both --check and ordinary installation. Payload file hashes, Git status and existing backups remained unchanged."
+    },
+    {
+      "id": "corrupted_payload",
+      "status": "passed",
+      "observed": "A modified payload file was rejected by both --check and ordinary installation before repository writes or new backups."
+    },
+    {
+      "id": "incompatible_older_main",
+      "status": "passed",
+      "observed": "The older main checkout was rejected by preflight and remained clean.",
+      "tested_commit": "083d09e828996e83f3b0fc12ebe057692b5babb5"
+    },
+    {
+      "id": "failed_suite_rollback",
+      "status": "passed",
+      "observed": "An intentionally failing additional Node test caused installation failure and complete rollback of the patch. The only remaining changes were the pre-existing unrelated staged README edit and the added untracked failing test."
+    },
+    {
+      "id": "failed_suite_no_stage",
+      "status": "passed",
+      "observed": "After rollback, the Git index contained only the unrelated README edit; none of the package files was staged."
+    }
+  ],
+  "limits": [
+    "These checks describe an intermediate 19-file package. They do not certify the final release ZIP or subsequent source edits.",
+    "The 760-test result belongs to that intermediate snapshot. Final application-suite and DOM results are reported separately.",
+    "The final builder additionally checks for unexpected payload files and records an attempted write before mutation to improve interruption rollback. Those small hardening changes were syntax-checked after the snapshot integration runs; a final-package installation check is still distinct.",
+    "Only the listed runtime and local filesystem were exercised. Other operating systems, filesystem failures, power loss and concurrent editing of the same source files were not simulated.",
+    "No real provider quotas, credentials, production deployment, merge, or end-user browser session were exercised by this installer check."
+  ]
+}
