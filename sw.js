@@ -1,7 +1,7 @@
 
 'use strict';
 
-const CACHE = 'nutritrace-v9-1-0-20261130';
+const CACHE = 'nutritrace-v9-1-1-security';
 // Replaces nutritrace-v7-20261126-v72; immutable source DB caches are preserved.
 
 const CORE = [
@@ -90,7 +90,7 @@ const CORE = [
 const VENDOR = [
   'https://cdnjs.cloudflare.com/ajax/libs/react/18.3.1/umd/react.production.min.js',
   'https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.3.1/umd/react-dom.production.min.js',
-  'https://cdn.sheetjs.com/xlsx-0.18.5/package/dist/xlsx.full.min.js',
+  '/vendor/sheetjs/xlsx.full.min.js',
   'https://unpkg.com/@zxing/browser@0.2.1'
 ];
 

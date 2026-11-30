@@ -300,7 +300,7 @@ async function callOpenRouter(key, payload) {
         process.env.OPENROUTER_APP_NAME ||
         'NutriChat'
     },
-    body: JSON.stringify(payload)
+    body: JSON.stringify({...payload,provider:{data_collection:'deny',zdr:true,max_price:{prompt:0,completion:0}}})
   });
 }
 
